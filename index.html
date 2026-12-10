@@ -27,6 +27,9 @@
   .prompt input { font:inherit; font-weight:700; color:var(--accent); background:#fff; border:2px dashed var(--accent); border-radius:8px; padding:0 6px; max-width:100%; }
   button, .btn { font:inherit; font-weight:700; background:var(--accent); color:#fff; border:0; border-radius:12px; padding:10px 20px; cursor:pointer; text-decoration:none; display:inline-block; }
   nav.pager { display:flex; justify-content:space-between; gap:12px; margin-top:32px; flex-wrap:wrap; }
+  #detective { background:none; padding:0 4px; border-radius:8px; touch-action:manipulation; user-select:none; }
+  #detective.tik { animation:tik .3s; }
+  @keyframes tik { 50% { transform:rotate(-18deg) scale(1.3); } }
   summary { font-weight:700; cursor:pointer; }
   table { width:100%; border-collapse:collapse; }
   th, td { text-align:left; padding:7px 8px 7px 0; border-bottom:1px solid var(--line); vertical-align:top; }
@@ -37,7 +40,7 @@
 </style>
 </head>
 <body>
-<header><a href="#">🕵️ BrakeOut AI-workshop</a></header>
+<header><button type="button" id="detective" aria-label="Detective">🕵️</button> <a href="#">BrakeOut AI-workshop</a></header>
 <main id="app"><noscript>Zet JavaScript aan om de opdrachten te zien.</noscript></main>
 
 <script>
@@ -124,7 +127,7 @@ const OPDRACHTEN = [
   straf:["Een deepfake van een echt iemand verspreiden zonder toestemming mag niet.","Een deepfake gebruiken om te pesten, chanteren of oplichten is strafbaar.","Seksuele deepfakes van echte mensen zijn in België strafbaar.","AI-beelden moeten duidelijk als AI aangeduid zijn. Daarom het watermerk."]
 },
 {
-  icon:"🎮", titel:"De gamemaker", label:"Extra: als er tijd is", tool:"Claude",
+  icon:"🎮", titel:"De gamemaker", label:"🥚 Geheime opdracht", tool:"Claude", geheim:true,
   intro:"Geen boef deze keer. Bedenk je eigen videospel en speel het samen.",
   stappen:[
     "Kies een spel: quiz, avontuur of actiespel.",
@@ -217,7 +220,7 @@ function home() {
     el("div", {className:"card"}, el("table", {}, el("tbody", {}, ...PLANNING.map(([uur, wat, href]) =>
       el("tr", {}, el("th", {scope:"row", textContent:uur}), el("td", {}, href ? el("a", {href, textContent:wat}) : wat)))))),
     el("h2", {textContent:"Opdrachten"}),
-    ...OPDRACHTEN.map((o, i) => el("a", {className:"card", href:"#opdracht-" + (i + 1)},
+    ...OPDRACHTEN.filter(o => !o.geheim).map((o, i) => el("a", {className:"card", href:"#opdracht-" + (i + 1)},
       el("span", {className:"icon", textContent:o.icon}),
       el("span", {},
         el("strong", {textContent:o.titel}),
@@ -254,7 +257,7 @@ function opdracht(o, i) {
     inklap("🤔 Denk na", o.vragen)
   );
   if (o.straf) app.append(inklap("⚖️ Waarom is misbruik strafbaar?", o.straf));
-  const next = i + 1 < OPDRACHTEN.length ? ["#opdracht-" + (i + 2), OPDRACHTEN[i + 1].titel] : ["#samen", "Samen nadenken"];
+  const next = OPDRACHTEN[i + 1] && !OPDRACHTEN[i + 1].geheim ? ["#opdracht-" + (i + 2), OPDRACHTEN[i + 1].titel] : ["#samen", "Samen nadenken"];
   app.append(el("nav", {className:"pager"},
     el("a", {className:"btn", href:"#", textContent:"← Alle opdrachten"}),
     el("a", {className:"btn", href:next[0], textContent:next[1] + " →"})));
@@ -284,6 +287,20 @@ function render() {
   else home();
   scrollTo(0, 0);
 }
+// Easter egg: 5 tikken op de detective opent de geheime opdracht.
+const detective = document.getElementById("detective");
+let tikken = 0, vergeet;
+detective.onclick = () => {
+  detective.classList.remove("tik");
+  void detective.offsetWidth; // start de animatie opnieuw
+  detective.classList.add("tik");
+  clearTimeout(vergeet);
+  vergeet = setTimeout(() => tikken = 0, 2000);
+  if (++tikken < 5) return;
+  tikken = 0;
+  location.hash = "opdracht-" + (OPDRACHTEN.findIndex(o => o.geheim) + 1);
+};
+
 addEventListener("hashchange", render);
 render();
 </script>
