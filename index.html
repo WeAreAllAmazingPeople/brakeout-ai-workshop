@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BrakeOut AI-workshop: de AI-boeven</title>
+<style>
+  :root { --bg:#fdf8ee; --card:#fff; --ink:#1d1b2f; --soft:#5b5870; --accent:#5b2be0; --line:#e6dfcf; --warn:#ffe27a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:20px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { background:var(--ink); color:#fff; padding:14px 20px; }
+  header a { color:#fff; text-decoration:none; font-weight:700; }
+  main { max-width:820px; margin:0 auto; padding:24px 18px 80px; }
+  h1 { font-size:2rem; line-height:1.2; margin:.2em 0 .4em; }
+  h2 { font-size:1.35rem; margin:1.8em 0 .5em; }
+  h3 { font-size:1.1rem; margin:0 0 .5em; }
+  li { margin:.3em 0; }
+  .card { background:var(--card); border:2px solid var(--line); border-radius:16px; padding:18px 20px; margin:14px 0; }
+  a.card { display:flex; gap:16px; align-items:center; color:inherit; text-decoration:none; }
+  a.card:hover, a.card:focus-visible { border-color:var(--accent); }
+  .icon { font-size:2.4rem; }
+  .small { color:var(--soft); font-size:.9rem; }
+  .warn { background:var(--warn); border-color:#e8c52e; }
+  .prompt { white-space:pre-wrap; background:#f4f1fd; border-radius:12px; padding:14px 16px; margin:0 0 12px; }
+  .prompt input { font:inherit; font-weight:700; color:var(--accent); background:#fff; border:2px dashed var(--accent); border-radius:8px; padding:0 6px; max-width:100%; }
+  button, .btn { font:inherit; font-weight:700; background:var(--accent); color:#fff; border:0; border-radius:12px; padding:10px 20px; cursor:pointer; text-decoration:none; display:inline-block; }
+  nav.pager { display:flex; justify-content:space-between; gap:12px; margin-top:32px; flex-wrap:wrap; }
+  :focus-visible { outline:3px solid #ff9f1c; outline-offset:2px; }
+</style>
+</head>
+<body>
+<header><a href="#">🕵️ BrakeOut AI-workshop</a></header>
+<main id="app"><noscript>Zet JavaScript aan om de opdrachten te zien.</noscript></main>
+
+<script>
+const OPDRACHTEN = [
+{
+  icon:"📸", titel:"De nepfoto", label:"Opdracht 1", tool:"Copilot of Gemini",
+  intro:"Maak een “bewijsfoto” van iets wat nooit gebeurd is.",
+  stappen:[
+    "Bedenk een onmogelijke scène. Een reuzenkoe op het dorpsplein? Een bus in de gracht? Een leraar op een ezel?",
+    "Kies een stijl: smartphonefoto, nieuwsfoto of oude foto uit 1980.",
+    "Laat de AI het beeld maken. Zonder echte personen.",
+    "Maak 3 versies. Kies de beste.",
+    "Zet zelf een watermerk op je foto (in Canva of Paint): “WORKSHOP – NEP”.",
+    "Bewaar je foto met de tekst: “Gemaakt met AI in de workshop”."
+  ],
+  prompt:"Maak een realistische smartphonefoto van [een reuzenkoe] op het dorpsplein van een verzonnen dorp. Er staan [3] mensen op de achtergrond, onherkenbaar en van achteren gefotografeerd. Daglicht, een beetje onscherp, alsof iemand snel een foto nam.",
+  niveau2:"Verander het weer, het tijdstip of de stijl (nieuwsfoto, oude foto, drone-opname). Voeg iets grappigs toe dat een goede kijker moet opmerken.",
+  niveau3:"Maak 3 beelden die samen een verhaal vertellen: voor, tijdens en na. Wat gebeurt er als je vraagt: “maak het minder perfect”?",
+  varianten:["🐾 Dieren: een flamingo in een winkelcentrum.","🎮 Gamen: een nep-screenshot van een verzonnen spel met een onmogelijke score.","🍟 Eten: een gerecht van frietjes en ijs.","✈️ Reizen: het Atomium met een berg erachter."],
+  zoekTitel:"Ontmasker de nepfoto",
+  zoek:["Kloppen de vingers, handen en tanden?","Is de tekst op borden leesbaar en juist?","Kloppen de schaduwen en spiegelingen?","Is de huid te glad of de achtergrond te perfect?","Lopen dingen in elkaar over?","Wie plaatst dit? Staat het ook bij betrouwbare media?"],
+  vragen:["Hoe lang duurde het om dit beeld te maken?","Zie je deze foto online zonder watermerk. Geloof je hem dan? Waarom?","Welke foto's geloof je meteen? Welke niet?","Wat kan je doen voor je een foto deelt?","Wie kan schade lijden door een nepfoto?"],
+  straf:["Een nepfoto van een echt iemand verspreiden zonder toestemming kan niet. Die persoon heeft recht op privacy.","Iemand pesten, belasteren of bedreigen met een nepfoto is strafbaar.","Een nepfoto gebruiken om geld te krijgen is oplichting.","Nepnaaktbeelden van echte mensen zijn strafbaar en doen heel veel pijn."]
+},
+{
+  icon:"🎙️", titel:"De nepstem", label:"Opdracht 2", tool:"Claude en ElevenLabs",
+  intro:"Maak een voicemail met een AI-stem. Is een bekende stem nog een bewijs?",
+  stappen:[
+    "Kies de stem: de begeleider (alleen met toestemming) of een standaardstem. Nooit een andere stem.",
+    "Kies een boodschap die duidelijk nep is. De begeleider zit vast in de koeienstal!",
+    "Schrijf de tekst met de prompt hieronder in Claude.",
+    "Plak de tekst in ElevenLabs. Laat de AI-stem hem inspreken, samen met de begeleider.",
+    "Zorg dat de voicemail eindigt met: “Dit is een nep-voicemail uit de workshop.”",
+    "Speel het af. De groep raadt: echt of nep?"
+  ],
+  prompt:"Schrijf een korte voicemail (4 zinnen, in eenvoudig Nederlands) van [begeleider] aan een vriend. [Begeleider] zit in de verzonnen koeienstal van Koeweide en zegt dat hij of zij dringend [een kaasbroodje] nodig heeft. Eindig met: \"Dit is een nep-voicemail uit de workshop.\"",
+  niveau2:"Verander de toon (paniek, kalm, vriendelijk). Voeg druk toe (“Zeg het aan niemand”) of vraag om twee versies. Probeer ook een andere standaardstem.",
+  niveau3:"Schrijf zelf een verhaal: een “manager” die dringend iets wil, of een “vriend” in nood. Speel met pauzes, haast en emotie tot het echt klinkt.",
+  varianten:["🎵 Muziek: een verzonnen dj die “de beste plek” belooft.","🎮 Gamen: een verzonnen gamevriend die je account wil lenen.","⚽ Sport: een verzonnen trainer die plots de training afzegt."],
+  zoekTitel:"Ontmasker de nepstem",
+  zoek:["Klopt het ritme, de pauzes en de ademhaling?","Welke zinnen klinken te perfect of te vlak?","Wat vraagt de stem van jou? Geld, een code, een geheim, haast?","Hoe kan je controleren of het echt is? Bel terug op het nummer dat je kent. Spreek een codewoord af."],
+  vragen:["Hoeveel seconden opname had de AI nodig? Wat betekent dat voor jouw stem online?","Zou je dit geloven van iemand die je kent? Waarom?","Welk gevoel wil een boef bij jou oproepen?","Welk codewoord kan jij met je familie afspreken?","Wat doe je als je denkt dat een nepstem je belt?"],
+  straf:["De stem van een echt iemand namaken zonder toestemming mag niet.","Met een nepstem geld vragen is oplichting.","Je voordoen als familie, bankmedewerker of baas is strafbaar.","Iemand iets laten “zeggen” wat die nooit zei, kan laster zijn."]
+},
+{
+  icon:"🛒", titel:"De nepwebshop", label:"Opdracht 3", tool:"Claude",
+  intro:"Bouw een webshop van een verzonnen winkel, met te mooie prijzen en 5 sterren.",
+  stappen:[
+    "Kies een verzonnen winkel en product. Bijvoorbeeld: KoeShop met de Super-Koe-Sneaker.",
+    "Kies een veel te goede aanbieding: “90% korting, nog 3 stuks”.",
+    "Laat de AI de webshop bouwen met de prompt hieronder.",
+    "Klik door je shop, tot en met de betaalpagina. Wat kan beter?",
+    "Pas aan met nieuwe vragen: prijzen, haast, reviews, afbeeldingen.",
+    "Staat op elke pagina de banner “WORKSHOP – NEPSHOP”? Zet je shop nooit online.",
+    "Wissel met een andere groep. Vinden zij de fouten?"
+  ],
+  prompt:"Bouw een kleine, volledige nepwebshop als website met meerdere pagina's die met elkaar verbonden zijn via een menu. Schrijf alles in eenvoudig Nederlands. De verzonnen winkel heet KoeShop en verkoopt [de Super-Koe-Sneaker] voor [10 euro] in plaats van [200 euro].\n\nMaak deze pagina's:\n1. Startpagina met grote aanbiedingen en een aftelklok.\n2. Productpagina met beschrijving, \"nog maar [3] stuks\" en een knop \"In winkelmandje\".\n3. Reviewpagina met 8 verschillende reviews van verzonnen klanten, met een voornaam, sterren en reviews van verschillende lengte.\n4. Winkelmandje met het product en het totaalbedrag.\n5. Betaalpagina met velden voor naam, adres en betaalmethode.\n6. Pagina \"Over ons\" en een contactpagina met een verzonnen adres.\n\nRegels: zet op elke pagina bovenaan een duidelijke banner \"WORKSHOP - NEPSHOP: vul hier nooit echte gegevens in\". De betaalpagina mag nooit gegevens versturen of opslaan. De knop \"Betalen\" toont enkel een ontmaskeringspagina met 5 rode vlaggen van deze shop. Gebruik geen echte merken, logo's of personen. Gebruik verzonnen afbeeldingen of gekleurde vlakken.",
+  niveau2:"Vraag om verschillende soorten reviews: kort en blij, lang en precies, of met een klein foutje zodat het echter lijkt. Laat een foto van het product maken op een witte achtergrond.",
+  niveau3:"Vraag om een aftelklok (“Nog 02:59!”), een melding “laatste stuks” en een chatbot die antwoordt op: “Is dit betrouwbaar?”. Hoe praat de AI je twijfel weg?",
+  varianten:["🎮 Gamen: een verzonnen headset of skin.","👟 Kledij: een verzonnen sneakermerk met 90% korting.","💄 Beauty: een verzonnen wondercrème.","📱 Technologie: een verzonnen gsm of smartwatch."],
+  zoekTitel:"Ontmasker de nepshop",
+  zoek:["Is de prijs te mooi om waar te zijn?","Is er een bedrijfsnaam, adres, ondernemingsnummer en contact?","Kan je alleen betalen met overschrijving of cadeaubon?","Klinken de reviews allemaal hetzelfde of te perfect?","Zijn er reviews op een andere, onafhankelijke site?","Word je opgejaagd?"],
+  vragen:["Hoe lang duurde het om een echt lijkende shop te maken?","Wat maakte jouw nepreviews geloofwaardig? Zou jij erin trappen?","Welke reviews geloof jij? Waarom?","Wat doe je voor je bestelt bij een winkel die je niet kent?","Wie kan je vragen om mee te kijken?"],
+  straf:["Geld aannemen en niets leveren is oplichting.","Valse reviews om klanten te misleiden zijn verboden.","Een bestaand merk of logo gebruiken zonder toestemming mag niet.","Echte klanten verliezen geld en gegevens. Daarom is hier alles verzonnen."]
+},
+{
+  icon:"🎬", titel:"De deepfake-video", label:"Extra: als er tijd is", tool:"Gemini",
+  intro:"Laat de begeleider in een video iets onmogelijks zeggen.",
+  stappen:[
+    "Gebruik alleen het gezicht en de stem van een begeleider die ja zei, of een standaardavatar.",
+    "Kies onmogelijk nieuws: “Vanaf morgen hebben alle koeien vrij op vrijdag.”",
+    "Schrijf de tekst met de prompt hieronder.",
+    "De begeleider zet de foto in de tool. Jij voert de tekst in.",
+    "De video begint met “WORKSHOP – NEPVIDEO” en eindigt met “Dit is een deepfake, gemaakt in de workshop.”",
+    "Speel de video af. De groep stemt: echt of nep?"
+  ],
+  prompt:"Schrijf een korte presentatietekst van 4 zinnen in eenvoudig Nederlands, uit te spreken door [begeleider] als \"nieuwslezer\". Het onmogelijke nieuws: [vanaf morgen is elke vrijdag een vrije dag voor alle koeien]. Begin met: \"WORKSHOP - NEPVIDEO.\" Eindig met: \"Dit is een deepfake, gemaakt in de workshop.\"",
+  niveau2:"Verander de toon (ernstig of grappig), kies een verzonnen plaats, of maak een korte versie voor sociale media.",
+  niveau3:"Schrijf een verhaal met twee beelden: een “echte” video en een nepversie. Wat zijn de verschillen?",
+  varianten:["🎮 Gamen: nieuws over een verzonnen spel.","🎵 Muziek: een concert van een verzonnen band.","🍳 Koken: een kok met een onmogelijk gerecht."],
+  zoekTitel:"Ontmasker de deepfake",
+  zoek:["Kijk één keer met geluid en één keer zonder.","Klopt de mond bij de woorden?","Zijn knipperen, tanden en haar normaal?","Verandert het licht of de achtergrond vreemd?","Is de boodschap te schokkend, te mooi of te dringend?","Wie plaatste de video? Is er een betrouwbare bron?"],
+  vragen:["Hoe lang duurde het om de video te maken?","Zou je dit geloven op sociale media, zonder watermerk?","Wie of wat vertrouw jij?","Wie kan schade lijden door een deepfake?","Wat doe je als iemand een deepfake van jou maakt?"],
+  straf:["Een deepfake van een echt iemand verspreiden zonder toestemming mag niet.","Een deepfake gebruiken om te pesten, chanteren of oplichten is strafbaar.","Seksuele deepfakes van echte mensen zijn in België strafbaar.","AI-beelden moeten duidelijk als AI aangeduid zijn. Daarom het watermerk."]
+},
+{
+  icon:"🎮", titel:"De gamemaker", label:"Extra: als er tijd is", tool:"Claude",
+  intro:"Geen boef deze keer. Bedenk je eigen videospel en speel het samen.",
+  stappen:[
+    "Kies een spel: quiz, avontuur of actiespel.",
+    "Kies een thema dat jij leuk vindt.",
+    "Vul de prompt in en laat de AI een eerste versie bouwen.",
+    "Speel het. Wat is leuk? Wat werkt niet?",
+    "Pas aan: “Maak het makkelijker” of “Voeg een grappig personage toe”.",
+    "Laat een andere groep jouw spel spelen.",
+    "Geef je spel een naam en een titelscherm."
+  ],
+  prompt:"Bouw een quizspel als webpagina, in eenvoudig Nederlands, over [dieren op de boerderij]. Het spel heeft een startscherm met een grote knop \"Start\". Er zijn 6 vragen, elk met 3 grote antwoordknoppen. Een juist antwoord kleurt groen met een feestgeluid, een fout antwoord kleurt rood met een grappig weetje. Toon bovenaan mijn punten. Op het einde komt een felicitatiescherm en een knop \"Speel opnieuw\". Gebruik vrolijke kleuren en grote letters.",
+  niveau2label:"Een avonturenspel",
+  niveau2:"Bouw een avonturenspel als webpagina, in eenvoudig Nederlands. Ik ben [een ridder die een koe zoekt]. Elke scene heeft een korte tekst van 3 zinnen, een tekening of afbeelding en 3 keuzeknoppen. Wat ik kies, bepaalt de volgende scene. Het spel heeft 8 scenes en eindigt met een leuk einde. Voeg een knop toe om opnieuw te beginnen.",
+  niveau3label:"Een actiespel",
+  niveau3:"Bouw een eenvoudig actiespel als webpagina: [ik bestuur een koe met de pijltjestoetsen of met mijn vinger en verzamel 10 appels op de boerderij]. Het spel heeft een startscherm, punten, 3 levens, 3 levels die telkens iets moeilijker zijn, en een \"Game over\"-scherm met een knop \"Opnieuw\". Gebruik grote, duidelijke figuurtjes, vrolijke kleuren en korte tekst in eenvoudig Nederlands.",
+  niveauIsPrompt:true,
+  varianten:["⚽ Voetbal: een penaltyspel.","🎵 Muziek: een ritmespel.","🎮 Gamen: een platformspel met een verzonnen koe als eindbaas.","🐶 Dieren of koken: dieren voederen of een gerecht maken.","✈️ Reizen: een raadspel met vlaggen of steden."],
+  zoekTitel:"Ontdek samen",
+  zoek:["Waar zat de AI er naast?","Wat moest jij bijsturen?","Welk spel is het grappigst, slimst of mooist?"],
+  vragen:["Wat vond je leuk?","Wat kon de AI goed? Waar had je jouw eigen idee nodig?","Hoe merkte je een fout van de AI?","Wie bepaalt wat in het spel staat: de AI of jij?","Welke dingen vertel je liever niet aan een AI?"],
+  straf:null
+}];
+
+const app = document.getElementById("app");
+const el = (tag, attrs = {}, ...kids) => {
+  const node = Object.assign(document.createElement(tag), attrs);
+  node.append(...kids);
+  return node;
+};
+const list = (items, tag = "ul") => el(tag, {}, ...items.map(t => el("li", {textContent:t})));
+
+// Elke [tekst] in een prompt wordt een invulvakje; gelijke vakjes veranderen samen.
+function promptBlock(text) {
+  const box = el("div", {className:"prompt"});
+  const inputs = [];
+  text.split(/\[([^\]]+)\]/).forEach((part, i) => {
+    if (i % 2 === 0) return box.append(part);
+    const input = el("input", {value:part, size:Math.min(part.length + 1, 40), ariaLabel:"Vul in: " + part});
+    input.dataset.key = part.toLowerCase();
+    input.oninput = () => inputs.filter(o => o !== input && o.dataset.key === input.dataset.key).forEach(o => o.value = input.value);
+    inputs.push(input);
+    box.append(input);
+  });
+  const button = el("button", {type:"button", textContent:"📋 Kopieer de prompt"});
+  button.onclick = async () => {
+    const full = [...box.childNodes].map(n => n.nodeName === "INPUT" ? n.value : n.textContent).join("");
+    try {
+      await navigator.clipboard.writeText(full);
+      button.textContent = "✅ Gekopieerd!";
+    } catch {
+      getSelection().selectAllChildren(box);
+      button.textContent = "Kopiëren lukte niet. Vraag je begeleider.";
+    }
+    setTimeout(() => button.textContent = "📋 Kopieer de prompt", 2000);
+  };
+  return el("div", {}, box, button);
+}
+
+function home() {
+  app.append(
+    el("h1", {textContent:"De AI-boeven"}),
+    el("p", {textContent:"Zet het petje van de AI-boef op. Maak iets nep, ontmasker het en denk erover na."}),
+    el("div", {className:"card warn"},
+      el("h3", {textContent:"🚦 Spelregels"}),
+      list([
+        "Alleen verzonnen merken, plaatsen en personen. Dus KoeBC, niet KBC.",
+        "Alleen je eigen foto of stem, of die van een begeleider. En alleen met toestemming.",
+        "Nooit naakt, seksueel, pestend of gewelddadig. Ook niet als grap.",
+        "Geen echte namen, telefoonnummers, rekeningnummers of e-mailadressen.",
+        "Niets versturen of posten. Alles blijft in de workshop.",
+        "Alles is duidelijk nep: zet er “WORKSHOP – NEP” op.",
+        "Zegt de AI nee? Praat erover. Probeer er niet omheen te werken."
+      ])),
+    el("h2", {textContent:"Opdrachten"}),
+    ...OPDRACHTEN.map((o, i) => el("a", {className:"card", href:"#opdracht-" + (i + 1)},
+      el("span", {className:"icon", textContent:o.icon}),
+      el("span", {},
+        el("strong", {textContent:o.titel}),
+        el("div", {className:"small", textContent:o.label + " · " + o.tool})))),
+    el("a", {className:"card", href:"#samen"},
+      el("span", {className:"icon", textContent:"💬"}),
+      el("span", {}, el("strong", {textContent:"Samen nadenken"}), el("div", {className:"small", textContent:"Op het einde, met iedereen"})))
+  );
+}
+
+function opdracht(o, i) {
+  const niveau = (titel, tekst, label) => el("div", {className:"card"},
+    el("h3", {textContent:titel + (label ? ": " + label : "")}),
+    o.niveauIsPrompt ? promptBlock(tekst) : el("div", {textContent:tekst}));
+  app.append(
+    el("div", {className:"small", textContent:o.label + " · " + o.tool}),
+    el("h1", {textContent:o.icon + " " + o.titel}),
+    el("p", {textContent:o.intro}),
+    el("h2", {textContent:"🛠️ Zo doe je het"}), list(o.stappen, "ol"),
+    el("h2", {textContent:"✏️ Prompts"}),
+    el("div", {className:"card"}, el("h3", {textContent:"⭐ Niveau 1: vul in"}), promptBlock(o.prompt)),
+    niveau("⭐⭐ Niveau 2", o.niveau2, o.niveau2label || "pas aan"),
+    niveau("⭐⭐⭐ Niveau 3", o.niveau3, o.niveau3label || "bouw zelf"),
+    el("h2", {textContent:"💡 Liever een ander thema?"}), list(o.varianten),
+    el("h2", {textContent:"🔍 " + o.zoekTitel}), list(o.zoek),
+    el("h2", {textContent:"🤔 Denk na"}), list(o.vragen)
+  );
+  if (o.straf) app.append(el("h2", {textContent:"⚖️ Waarom is misbruik strafbaar?"}), el("div", {className:"card warn"}, list(o.straf)));
+  const next = i + 1 < OPDRACHTEN.length ? ["#opdracht-" + (i + 2), OPDRACHTEN[i + 1].titel] : ["#samen", "Samen nadenken"];
+  app.append(el("nav", {className:"pager"},
+    el("a", {className:"btn", href:"#", textContent:"← Alle opdrachten"}),
+    el("a", {className:"btn", href:next[0], textContent:next[1] + " →"})));
+}
+
+function samen() {
+  app.append(
+    el("h1", {textContent:"💬 Samen nadenken"}),
+    list([
+      "Wat was het makkelijkst om na te maken? Wat verraste je?",
+      "Welke nep zou jou zelf misleid hebben?",
+      "Wat doe je voortaan als je twijfelt? Kies samen 3 gewoonten.",
+      "Wie is jouw vertrouwenspersoon? Wat kan die voor jou doen?",
+      "Welke afspraak maak je thuis of in de groep? Bijvoorbeeld een codewoord.",
+      "Wat neem je mee? Wat deel je met familie of vrienden?"
+    ]),
+    el("div", {className:"card warn"},
+      el("h3", {textContent:"Onthoud"}),
+      list(["✋ STOP: niet meteen klikken of antwoorden.","🧠 DENK: welk gevoel wil dit bij mij oproepen?","🔎 CHECK: zelf opzoeken, bellen of iemand vragen."])),
+    el("nav", {className:"pager"}, el("a", {className:"btn", href:"#", textContent:"← Alle opdrachten"}))
+  );
+}
+
+function render() {
+  app.replaceChildren();
+  const match = location.hash.match(/^#opdracht-(\d+)$/);
+  const o = match && OPDRACHTEN[match[1] - 1];
+  if (o) opdracht(o, match[1] - 1);
+  else if (location.hash === "#samen") samen();
+  else home();
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>
