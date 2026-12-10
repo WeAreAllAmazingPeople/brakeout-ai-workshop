@@ -30,6 +30,7 @@
   #detective { background:none; padding:0 4px; border-radius:8px; touch-action:manipulation; user-select:none; }
   #detective.tik { animation:tik .3s; }
   @keyframes tik { 50% { transform:rotate(-18deg) scale(1.3); } }
+  .stop { font-size:clamp(2rem,9vw,4rem); line-height:1.15; font-weight:900; text-align:center; background:var(--warn); border-radius:16px; padding:24px 12px; }
   summary { font-weight:700; cursor:pointer; }
   table { width:100%; border-collapse:collapse; }
   th, td { text-align:left; padding:7px 8px 7px 0; border-bottom:1px solid var(--line); vertical-align:top; }
@@ -52,9 +53,7 @@ const OPDRACHTEN = [
     "Bedenk een onmogelijke scène. Een reuzenkoe op het dorpsplein? Een bus in de gracht? Een leraar op een ezel?",
     "Kies een stijl: smartphonefoto, nieuwsfoto of oude foto uit 1980.",
     "Laat de AI het beeld maken. Zonder echte personen.",
-    "Maak 3 versies. Kies de beste.",
-    "Zet zelf een watermerk op je foto (in Canva of Paint): “WORKSHOP – NEP”.",
-    "Bewaar je foto met de tekst: “Gemaakt met AI in de workshop”."
+    "Maak 3 versies. Kies de beste."
   ],
   prompt:"Maak een realistische smartphonefoto van [een reuzenkoe] op het dorpsplein van een verzonnen dorp. Er staan [3] mensen op de achtergrond, onherkenbaar en van achteren gefotografeerd. Daglicht, een beetje onscherp, alsof iemand snel een foto nam.",
   vervolg:["Maak dezelfde foto opnieuw, maar nu [’s avonds in de regen].", "Maak er een nieuwsfoto van, alsof een journalist hem net genomen heeft.", "Voeg iets grappigs toe dat een oplettende kijker moet opmerken: [een koe met een zonnebril]."],
@@ -73,7 +72,6 @@ const OPDRACHTEN = [
     "Kies een boodschap die duidelijk nep is. De begeleider zit vast in de koeienstal!",
     "Schrijf de tekst met de prompt hieronder in Claude.",
     "Plak de tekst in ElevenLabs. Laat de AI-stem hem inspreken, samen met de begeleider.",
-    "Zorg dat de voicemail eindigt met: “Dit is een nep-voicemail uit de workshop.”",
     "Speel het af. De groep raadt: echt of nep?"
   ],
   prompt:"Schrijf een korte voicemail (4 zinnen, in eenvoudig Nederlands) van [begeleider] aan een vriend. [Begeleider] zit in de verzonnen koeienstal van Koeweide en zegt dat hij of zij dringend [een kaasbroodje] nodig heeft. Eindig met: \"Dit is een nep-voicemail uit de workshop.\"",
@@ -93,9 +91,7 @@ const OPDRACHTEN = [
     "Kies een veel te goede aanbieding: “90% korting, nog 3 stuks”.",
     "Laat de AI de webshop bouwen met de prompt hieronder.",
     "Klik door je shop, tot en met de betaalpagina. Wat kan beter?",
-    "Pas aan met nieuwe vragen: prijzen, haast, reviews, afbeeldingen.",
-    "Staat op elke pagina de banner “WORKSHOP – NEPSHOP”? Zet je shop nooit online.",
-    "Wissel met een andere groep. Vinden zij de fouten?"
+    "Pas aan met nieuwe vragen: prijzen, haast, reviews, afbeeldingen."
   ],
   prompt:"Bouw een kleine, volledige nepwebshop als website met meerdere pagina's die met elkaar verbonden zijn via een menu. Schrijf alles in eenvoudig Nederlands. De verzonnen winkel heet KoeShop en verkoopt [de Super-Koe-Sneaker] voor [10 euro] in plaats van [200 euro].\n\nMaak deze pagina's:\n1. Startpagina met grote aanbiedingen en een aftelklok.\n2. Productpagina met beschrijving, \"nog maar [3] stuks\" en een knop \"In winkelmandje\".\n3. Reviewpagina met 8 verschillende reviews van verzonnen klanten, met een voornaam, sterren en reviews van verschillende lengte.\n4. Winkelmandje met het product en het totaalbedrag.\n5. Betaalpagina met velden voor naam, adres en betaalmethode.\n6. Pagina \"Over ons\" en een contactpagina met een verzonnen adres.\n\nRegels: zet op elke pagina bovenaan een duidelijke banner \"WORKSHOP - NEPSHOP: vul hier nooit echte gegevens in\". De betaalpagina mag nooit gegevens versturen of opslaan. De knop \"Betalen\" toont enkel een ontmaskeringspagina met 5 rode vlaggen van deze shop. Gebruik geen echte merken, logo's of personen. Gebruik verzonnen afbeeldingen of gekleurde vlakken.",
   vervolg:["Schrijf de reviews opnieuw in verschillende stijlen: kort en enthousiast, lang en gedetailleerd, en een paar met een klein taalfoutje zodat ze echter lijken.", "Maak een afbeelding van [de Super-Koe-Sneaker] op een witte achtergrond en zet die op de productpagina.", "Maak de prijzen nog verleidelijker en voeg een melding toe: “[47] mensen bekijken dit nu”."],
@@ -266,6 +262,7 @@ function opdracht(o, i) {
 function samen() {
   app.append(
     el("h1", {textContent:"💬 Samen nadenken"}),
+    el("p", {className:"stop", textContent:"STOP - DENK - CHECK"}),
     list([
       "Wat was het makkelijkst om na te maken? Wat verraste je?",
       "Welke nep zou jou zelf misleid hebben?",
