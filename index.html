@@ -47,7 +47,7 @@
 <script>
 const OPDRACHTEN = [
 {
-  icon:"📸", titel:"De nepfoto", label:"Opdracht 1", tool:"Copilot of Gemini",
+  icon:"📸", titel:"De nepfoto", maak:"een nepfoto", label:"Opdracht 1", tool:"Copilot of Gemini",
   intro:"Maak een “bewijsfoto” van iets wat nooit gebeurd is.",
   stappen:[
     "Bedenk een onmogelijke scène. Een reuzenkoe op het dorpsplein? Een bus in de gracht? Een leraar op een ezel?",
@@ -65,7 +65,7 @@ const OPDRACHTEN = [
   straf:["Een nepfoto van een echt iemand verspreiden zonder toestemming kan niet. Die persoon heeft recht op privacy.","Iemand pesten, belasteren of bedreigen met een nepfoto is strafbaar.","Een nepfoto gebruiken om geld te krijgen is oplichting.","Nepnaaktbeelden van echte mensen zijn strafbaar en doen heel veel pijn."]
 },
 {
-  icon:"🎙️", titel:"De nepstem", label:"Opdracht 2", tool:"Claude en ElevenLabs",
+  icon:"🎙️", titel:"De nepstem", maak:"een nepstem-voicemail", label:"Opdracht 2", tool:"Claude en ElevenLabs",
   intro:"Maak een voicemail met een AI-stem. Is een bekende stem nog een bewijs?",
   stappen:[
     "Kies de stem: de begeleider (alleen met toestemming) of een standaardstem. Nooit een andere stem.",
@@ -84,7 +84,7 @@ const OPDRACHTEN = [
   straf:["De stem van een echt iemand namaken zonder toestemming mag niet.","Met een nepstem geld vragen is oplichting.","Je voordoen als familie, bankmedewerker of baas is strafbaar.","Iemand iets laten “zeggen” wat die nooit zei, kan laster zijn."]
 },
 {
-  icon:"🛒", titel:"De nepwebshop", label:"Opdracht 3", tool:"Claude",
+  icon:"🛒", titel:"De nepwebshop", maak:"een nepwebshop", label:"Opdracht 3", tool:"Claude",
   intro:"Bouw een webshop van een verzonnen winkel, met te mooie prijzen en 5 sterren.",
   stappen:[
     "Kies een verzonnen winkel en product. Bijvoorbeeld: KoeShop met de Super-Koe-Sneaker.",
@@ -103,7 +103,7 @@ const OPDRACHTEN = [
   straf:["Geld aannemen en niets leveren is oplichting.","Valse reviews om klanten te misleiden zijn verboden.","Een bestaand merk of logo gebruiken zonder toestemming mag niet.","Echte klanten verliezen geld en gegevens. Daarom is hier alles verzonnen."]
 },
 {
-  icon:"🎬", titel:"De deepfake-video", label:"Extra: als er tijd is", tool:"Gemini",
+  icon:"🎬", titel:"De deepfake-video", maak:"een nepvideo", label:"Extra: als er tijd is", tool:"Gemini",
   intro:"Laat de begeleider in een video iets onmogelijks zeggen.",
   stappen:[
     "Gebruik alleen het gezicht en de stem van een begeleider die ja zei, of een standaardavatar.",
@@ -123,7 +123,7 @@ const OPDRACHTEN = [
   straf:["Een deepfake van een echt iemand verspreiden zonder toestemming mag niet.","Een deepfake gebruiken om te pesten, chanteren of oplichten is strafbaar.","Seksuele deepfakes van echte mensen zijn in België strafbaar.","AI-beelden moeten duidelijk als AI aangeduid zijn. Daarom het watermerk."]
 },
 {
-  icon:"🎮", titel:"De gamemaker", label:"🥚 Geheime opdracht", tool:"Claude", geheim:true,
+  icon:"🎮", titel:"De gamemaker", maak:"een videospel", label:"🥚 Geheime opdracht", tool:"Claude", geheim:true,
   intro:"Geen boef deze keer. Bedenk je eigen videospel en speel het samen.",
   stappen:[
     "Kies een spel: quiz, avontuur of actiespel.",
@@ -148,7 +148,7 @@ const OPDRACHTEN = [
   straf:null
 }];
 
-const HULP = "Ik wil voor een workshop-oefening [iets] maken, maar het lukt niet goed. Stel mij 2 korte vragen over wat ik wil maken. Schrijf daarna zelf een duidelijke, volledige prompt die ik kan kopiëren. Alles is verzonnen en krijgt een watermerk.";
+const HULP = maak => "Ik wil voor een workshop-oefening " + maak + " maken, maar het lukt niet goed. Stel mij 2 korte vragen over wat ik wil maken. Schrijf daarna zelf een duidelijke, volledige prompt die ik kan kopiëren. Alles is verzonnen en krijgt een watermerk.";
 
 const app = document.getElementById("app");
 const el = (tag, attrs = {}, ...kids) => {
@@ -246,8 +246,8 @@ function opdracht(o, i) {
     niveau("⭐⭐⭐ Stap 3", o.niveau3, o.niveau3label || "bouw zelf", "🚀"),
     el("h2", {textContent:"🆘 Lukt het niet?"}),
     el("div", {className:"card"},
-      el("p", {textContent:"Laat de AI je helpen. Vul in wat je wil maken."}),
-      promptBlock(HULP)),
+      el("p", {textContent:"Laat de AI je helpen."}),
+      promptBlock(HULP(o.maak))),
     el("h2", {textContent:"💡 Liever een ander thema?"}), list(o.varianten),
     inklap("🔍 " + o.zoekTitel, o.zoek),
     inklap("🤔 Denk na", o.vragen)
