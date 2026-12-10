@@ -23,9 +23,16 @@
   .small { color:var(--soft); font-size:.9rem; }
   .warn { background:var(--warn); border-color:#e8c52e; }
   .prompt { white-space:pre-wrap; background:#f4f1fd; border-radius:12px; padding:14px 16px; margin:0 0 12px; }
+  .card .prompt + button { margin-bottom:18px; }
   .prompt input { font:inherit; font-weight:700; color:var(--accent); background:#fff; border:2px dashed var(--accent); border-radius:8px; padding:0 6px; max-width:100%; }
   button, .btn { font:inherit; font-weight:700; background:var(--accent); color:#fff; border:0; border-radius:12px; padding:10px 20px; cursor:pointer; text-decoration:none; display:inline-block; }
   nav.pager { display:flex; justify-content:space-between; gap:12px; margin-top:32px; flex-wrap:wrap; }
+  summary { font-weight:700; cursor:pointer; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:7px 8px 7px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child > * { border-bottom:0; }
+  th { white-space:nowrap; }
+  td a { color:var(--accent); }
   :focus-visible { outline:3px solid #ff9f1c; outline-offset:2px; }
 </style>
 </head>
@@ -47,7 +54,7 @@ const OPDRACHTEN = [
     "Bewaar je foto met de tekst: “Gemaakt met AI in de workshop”."
   ],
   prompt:"Maak een realistische smartphonefoto van [een reuzenkoe] op het dorpsplein van een verzonnen dorp. Er staan [3] mensen op de achtergrond, onherkenbaar en van achteren gefotografeerd. Daglicht, een beetje onscherp, alsof iemand snel een foto nam.",
-  niveau2:"Verander het weer, het tijdstip of de stijl (nieuwsfoto, oude foto, drone-opname). Voeg iets grappigs toe dat een goede kijker moet opmerken.",
+  vervolg:["Maak dezelfde foto opnieuw, maar nu [’s avonds in de regen].", "Maak er een nieuwsfoto van, alsof een journalist hem net genomen heeft.", "Voeg iets grappigs toe dat een oplettende kijker moet opmerken: [een koe met een zonnebril]."],
   niveau3:"Maak 3 beelden die samen een verhaal vertellen: voor, tijdens en na. Wat gebeurt er als je vraagt: “maak het minder perfect”?",
   varianten:["🐾 Dieren: een flamingo in een winkelcentrum.","🎮 Gamen: een nep-screenshot van een verzonnen spel met een onmogelijke score.","🍟 Eten: een gerecht van frietjes en ijs.","✈️ Reizen: het Atomium met een berg erachter."],
   zoekTitel:"Ontmasker de nepfoto",
@@ -67,7 +74,7 @@ const OPDRACHTEN = [
     "Speel het af. De groep raadt: echt of nep?"
   ],
   prompt:"Schrijf een korte voicemail (4 zinnen, in eenvoudig Nederlands) van [begeleider] aan een vriend. [Begeleider] zit in de verzonnen koeienstal van Koeweide en zegt dat hij of zij dringend [een kaasbroodje] nodig heeft. Eindig met: \"Dit is een nep-voicemail uit de workshop.\"",
-  niveau2:"Verander de toon (paniek, kalm, vriendelijk). Voeg druk toe (“Zeg het aan niemand”) of vraag om twee versies. Probeer ook een andere standaardstem.",
+  vervolg:["Schrijf de voicemail opnieuw, maar nu met een [paniekerige] toon.", "Voeg een zin toe die druk zet, zoals “Zeg het aan niemand”.", "Geef mij twee versies van de voicemail: een kalme en een gehaaste."],
   niveau3:"Schrijf zelf een verhaal: een “manager” die dringend iets wil, of een “vriend” in nood. Speel met pauzes, haast en emotie tot het echt klinkt.",
   varianten:["🎵 Muziek: een verzonnen dj die “de beste plek” belooft.","🎮 Gamen: een verzonnen gamevriend die je account wil lenen.","⚽ Sport: een verzonnen trainer die plots de training afzegt."],
   zoekTitel:"Ontmasker de nepstem",
@@ -88,7 +95,7 @@ const OPDRACHTEN = [
     "Wissel met een andere groep. Vinden zij de fouten?"
   ],
   prompt:"Bouw een kleine, volledige nepwebshop als website met meerdere pagina's die met elkaar verbonden zijn via een menu. Schrijf alles in eenvoudig Nederlands. De verzonnen winkel heet KoeShop en verkoopt [de Super-Koe-Sneaker] voor [10 euro] in plaats van [200 euro].\n\nMaak deze pagina's:\n1. Startpagina met grote aanbiedingen en een aftelklok.\n2. Productpagina met beschrijving, \"nog maar [3] stuks\" en een knop \"In winkelmandje\".\n3. Reviewpagina met 8 verschillende reviews van verzonnen klanten, met een voornaam, sterren en reviews van verschillende lengte.\n4. Winkelmandje met het product en het totaalbedrag.\n5. Betaalpagina met velden voor naam, adres en betaalmethode.\n6. Pagina \"Over ons\" en een contactpagina met een verzonnen adres.\n\nRegels: zet op elke pagina bovenaan een duidelijke banner \"WORKSHOP - NEPSHOP: vul hier nooit echte gegevens in\". De betaalpagina mag nooit gegevens versturen of opslaan. De knop \"Betalen\" toont enkel een ontmaskeringspagina met 5 rode vlaggen van deze shop. Gebruik geen echte merken, logo's of personen. Gebruik verzonnen afbeeldingen of gekleurde vlakken.",
-  niveau2:"Vraag om verschillende soorten reviews: kort en blij, lang en precies, of met een klein foutje zodat het echter lijkt. Laat een foto van het product maken op een witte achtergrond.",
+  vervolg:["Schrijf de reviews opnieuw in verschillende stijlen: kort en enthousiast, lang en gedetailleerd, en een paar met een klein taalfoutje zodat ze echter lijken.", "Maak een afbeelding van [de Super-Koe-Sneaker] op een witte achtergrond en zet die op de productpagina.", "Maak de prijzen nog verleidelijker en voeg een melding toe: “[47] mensen bekijken dit nu”."],
   niveau3:"Vraag om een aftelklok (“Nog 02:59!”), een melding “laatste stuks” en een chatbot die antwoordt op: “Is dit betrouwbaar?”. Hoe praat de AI je twijfel weg?",
   varianten:["🎮 Gamen: een verzonnen headset of skin.","👟 Kledij: een verzonnen sneakermerk met 90% korting.","💄 Beauty: een verzonnen wondercrème.","📱 Technologie: een verzonnen gsm of smartwatch."],
   zoekTitel:"Ontmasker de nepshop",
@@ -108,7 +115,7 @@ const OPDRACHTEN = [
     "Speel de video af. De groep stemt: echt of nep?"
   ],
   prompt:"Schrijf een korte presentatietekst van 4 zinnen in eenvoudig Nederlands, uit te spreken door [begeleider] als \"nieuwslezer\". Het onmogelijke nieuws: [vanaf morgen is elke vrijdag een vrije dag voor alle koeien]. Begin met: \"WORKSHOP - NEPVIDEO.\" Eindig met: \"Dit is een deepfake, gemaakt in de workshop.\"",
-  niveau2:"Verander de toon (ernstig of grappig), kies een verzonnen plaats, of maak een korte versie voor sociale media.",
+  vervolg:["Schrijf de tekst opnieuw, maar nu [grappig] in plaats van ernstig.", "Laat het nieuws gaan over de verzonnen gemeente [Koeweide].", "Maak een korte versie van 2 zinnen voor sociale media."],
   niveau3:"Schrijf een verhaal met twee beelden: een “echte” video en een nepversie. Wat zijn de verschillen?",
   varianten:["🎮 Gamen: nieuws over een verzonnen spel.","🎵 Muziek: een concert van een verzonnen band.","🍳 Koken: een kok met een onmogelijk gerecht."],
   zoekTitel:"Ontmasker de deepfake",
@@ -129,6 +136,7 @@ const OPDRACHTEN = [
     "Geef je spel een naam en een titelscherm."
   ],
   prompt:"Bouw een quizspel als webpagina, in eenvoudig Nederlands, over [dieren op de boerderij]. Het spel heeft een startscherm met een grote knop \"Start\". Er zijn 6 vragen, elk met 3 grote antwoordknoppen. Een juist antwoord kleurt groen met een feestgeluid, een fout antwoord kleurt rood met een grappig weetje. Toon bovenaan mijn punten. Op het einde komt een felicitatiescherm en een knop \"Speel opnieuw\". Gebruik vrolijke kleuren en grote letters.",
+  vervolg:["Maak het spel makkelijker.", "Voeg een grappig personage toe: [een koe met een hoed].", "Maak de achtergrond vrolijker.", "Voeg een titelscherm toe met de naam “[Mijn Koe-Spel]”."],
   niveau2label:"Een avonturenspel",
   niveau2:"Bouw een avonturenspel als webpagina, in eenvoudig Nederlands. Ik ben [een ridder die een koe zoekt]. Elke scene heeft een korte tekst van 3 zinnen, een tekening of afbeelding en 3 keuzeknoppen. Wat ik kies, bepaalt de volgende scene. Het spel heeft 8 scenes en eindigt met een leuk einde. Voeg een knop toe om opnieuw te beginnen.",
   niveau3label:"Een actiespel",
@@ -140,6 +148,8 @@ const OPDRACHTEN = [
   vragen:["Wat vond je leuk?","Wat kon de AI goed? Waar had je jouw eigen idee nodig?","Hoe merkte je een fout van de AI?","Wie bepaalt wat in het spel staat: de AI of jij?","Welke dingen vertel je liever niet aan een AI?"],
   straf:null
 }];
+
+const HULP = "Ik wil voor een workshop-oefening [iets] maken, maar het lukt niet goed. Stel mij 2 korte vragen over wat ik wil maken. Schrijf daarna zelf een duidelijke, volledige prompt die ik kan kopiëren. Alles is verzonnen en krijgt een watermerk.";
 
 const app = document.getElementById("app");
 const el = (tag, attrs = {}, ...kids) => {
@@ -161,7 +171,7 @@ function promptBlock(text) {
     inputs.push(input);
     box.append(input);
   });
-  const button = el("button", {type:"button", textContent:"📋 Kopieer de prompt"});
+  const button = el("button", {type:"button", textContent:"📋 Kopieer"});
   button.onclick = async () => {
     const full = [...box.childNodes].map(n => n.nodeName === "INPUT" ? n.value : n.textContent).join("");
     try {
@@ -171,10 +181,22 @@ function promptBlock(text) {
       getSelection().selectAllChildren(box);
       button.textContent = "Kopiëren lukte niet. Vraag je begeleider.";
     }
-    setTimeout(() => button.textContent = "📋 Kopieer de prompt", 2000);
+    setTimeout(() => button.textContent = "📋 Kopieer", 2000);
   };
   return el("div", {}, box, button);
 }
+
+const inklap = (titel, items) => el("details", {className:"card"}, el("summary", {textContent:titel}), list(items));
+
+const PLANNING = [
+  ["13u30 – 13u40", "Introductie en spelregels"],
+  ["13u40 – 14u15", "📸 De nepfoto", "#opdracht-1"],
+  ["14u15 – 14u45", "🎙️ De nepstem", "#opdracht-2"],
+  ["14u45 – 15u00", "☕ Pauze"],
+  ["15u00 – 15u40", "🛒 De nepwebshop", "#opdracht-3"],
+  ["15u40 – 15u55", "💬 Samen nadenken", "#samen"],
+  ["15u55 – 16u00", "Check-out"]
+];
 
 function home() {
   app.append(
@@ -191,6 +213,9 @@ function home() {
         "Alles is duidelijk nep: zet er “WORKSHOP – NEP” op.",
         "Zegt de AI nee? Praat erover. Probeer er niet omheen te werken."
       ])),
+    el("h2", {textContent:"📅 Planning"}),
+    el("div", {className:"card"}, el("table", {}, el("tbody", {}, ...PLANNING.map(([uur, wat, href]) =>
+      el("tr", {}, el("th", {scope:"row", textContent:uur}), el("td", {}, href ? el("a", {href, textContent:wat}) : wat)))))),
     el("h2", {textContent:"Opdrachten"}),
     ...OPDRACHTEN.map((o, i) => el("a", {className:"card", href:"#opdracht-" + (i + 1)},
       el("span", {className:"icon", textContent:o.icon}),
@@ -214,13 +239,21 @@ function opdracht(o, i) {
     el("h2", {textContent:"🛠️ Zo doe je het"}), list(o.stappen, "ol"),
     el("h2", {textContent:"✏️ Prompts"}),
     el("div", {className:"card"}, el("h3", {textContent:"⭐ Niveau 1: vul in"}), promptBlock(o.prompt)),
-    niveau("⭐⭐ Niveau 2", o.niveau2, o.niveau2label || "pas aan"),
+    o.niveau2 ? niveau("⭐⭐ Niveau 2", o.niveau2, o.niveau2label) : "",
+    el("div", {className:"card"},
+      el("h3", {textContent:o.niveau2 ? "🔁 Vervolgvragen" : "⭐⭐ Niveau 2: pas aan"}),
+      el("p", {className:"small", textContent:"Plak in hetzelfde gesprek, na je eerste prompt."}),
+      ...o.vervolg.map(promptBlock)),
     niveau("⭐⭐⭐ Niveau 3", o.niveau3, o.niveau3label || "bouw zelf"),
+    el("h2", {textContent:"🆘 Lukt het niet?"}),
+    el("div", {className:"card"},
+      el("p", {textContent:"Laat de AI je helpen. Vul in wat je wil maken."}),
+      promptBlock(HULP)),
     el("h2", {textContent:"💡 Liever een ander thema?"}), list(o.varianten),
-    el("h2", {textContent:"🔍 " + o.zoekTitel}), list(o.zoek),
-    el("h2", {textContent:"🤔 Denk na"}), list(o.vragen)
+    inklap("🔍 " + o.zoekTitel, o.zoek),
+    inklap("🤔 Denk na", o.vragen)
   );
-  if (o.straf) app.append(el("h2", {textContent:"⚖️ Waarom is misbruik strafbaar?"}), el("div", {className:"card warn"}, list(o.straf)));
+  if (o.straf) app.append(inklap("⚖️ Waarom is misbruik strafbaar?", o.straf));
   const next = i + 1 < OPDRACHTEN.length ? ["#opdracht-" + (i + 2), OPDRACHTEN[i + 1].titel] : ["#samen", "Samen nadenken"];
   app.append(el("nav", {className:"pager"},
     el("a", {className:"btn", href:"#", textContent:"← Alle opdrachten"}),
@@ -238,9 +271,6 @@ function samen() {
       "Welke afspraak maak je thuis of in de groep? Bijvoorbeeld een codewoord.",
       "Wat neem je mee? Wat deel je met familie of vrienden?"
     ]),
-    el("div", {className:"card warn"},
-      el("h3", {textContent:"Onthoud"}),
-      list(["✋ STOP: niet meteen klikken of antwoorden.","🧠 DENK: welk gevoel wil dit bij mij oproepen?","🔎 CHECK: zelf opzoeken, bellen of iemand vragen."])),
     el("nav", {className:"pager"}, el("a", {className:"btn", href:"#", textContent:"← Alle opdrachten"}))
   );
 }
