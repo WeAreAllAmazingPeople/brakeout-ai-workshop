@@ -229,8 +229,8 @@ function home() {
 }
 
 function opdracht(o, i) {
-  const niveau = (titel, tekst, label) => el("div", {className:"card"},
-    el("h3", {textContent:titel + (label ? ": " + label : "")}),
+  const niveau = (titel, tekst, label, emoji) => el("div", {className:"card"},
+    el("h3", {textContent:titel + (label ? ": " + label : "") + " " + emoji}),
     o.niveauIsPrompt ? promptBlock(tekst) : el("div", {textContent:tekst}));
   app.append(
     el("div", {className:"small", textContent:o.label + " · " + o.tool}),
@@ -238,13 +238,13 @@ function opdracht(o, i) {
     el("p", {textContent:o.intro}),
     el("h2", {textContent:"🛠️ Zo doe je het"}), list(o.stappen, "ol"),
     el("h2", {textContent:"✏️ Prompts"}),
-    el("div", {className:"card"}, el("h3", {textContent:"⭐ Niveau 1: vul in"}), promptBlock(o.prompt)),
-    o.niveau2 ? niveau("⭐⭐ Niveau 2", o.niveau2, o.niveau2label) : "",
+    el("div", {className:"card"}, el("h3", {textContent:"⭐ Stap 1: vul in ✏️"}), promptBlock(o.prompt)),
+    o.niveau2 ? niveau("⭐⭐ Stap 2", o.niveau2, o.niveau2label, "🔧") : "",
     el("div", {className:"card"},
-      el("h3", {textContent:o.niveau2 ? "🔁 Vervolgvragen" : "⭐⭐ Niveau 2: pas aan"}),
+      el("h3", {textContent:o.niveau2 ? "🔁 Vervolgvragen" : "⭐⭐ Stap 2: pas aan 🔧"}),
       el("p", {className:"small", textContent:"Plak in hetzelfde gesprek, na je eerste prompt."}),
       ...o.vervolg.map(promptBlock)),
-    niveau("⭐⭐⭐ Niveau 3", o.niveau3, o.niveau3label || "bouw zelf"),
+    niveau("⭐⭐⭐ Stap 3", o.niveau3, o.niveau3label || "bouw zelf", "🚀"),
     el("h2", {textContent:"🆘 Lukt het niet?"}),
     el("div", {className:"card"},
       el("p", {textContent:"Laat de AI je helpen. Vul in wat je wil maken."}),
