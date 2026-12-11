@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Tobias - Ruimteschip alien fighter game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #05061a; color: #fff;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  canvas { position: fixed; left: 0; top: 0; display: block; touch-action: none; }
+  .scherm {
+    position: fixed; inset: 0; display: flex; overflow: auto;
+    padding: 16px; background: rgba(5, 6, 26, .82); z-index: 5;
+    touch-action: pan-y;
+  }
+  .scherm[hidden] { display: none; }
+  .kader { margin: auto; max-width: 440px; width: 100%; text-align: center; }
+  h1 { font-size: clamp(26px, 7vw, 40px); color: #ffe14d; text-shadow: 0 3px 0 #b3541e; margin-bottom: 6px; }
+  h2 { font-size: clamp(26px, 7vw, 38px); margin-bottom: 10px; }
+  p { font-size: clamp(14px, 4vw, 17px); line-height: 1.4; margin: 7px 0; }
+  .uitleg {
+    background: #15184a; border: 2px solid #3d46a8; border-radius: 14px;
+    padding: 10px 14px; margin: 10px 0; text-align: left;
+  }
+  .uitleg p { margin: 5px 0; font-size: clamp(13px, 3.7vw, 16px); }
+  button.groot {
+    font-family: inherit; font-size: 26px; font-weight: bold;
+    padding: 14px 46px; margin: 10px 0; border: 0; border-radius: 40px;
+    background: #3ddc6d; color: #05230f; box-shadow: 0 5px 0 #1c8a40; cursor: pointer;
+  }
+  button.groot:active { transform: translateY(3px); box-shadow: 0 2px 0 #1c8a40; }
+  a.terug { display: inline-block; margin-top: 8px; padding: 6px; color: #9fc3ff; font-size: 14px; }
+  #knoppen { position: fixed; z-index: 4; display: flex; gap: 6px; }
+  #knoppen button {
+    width: 40px; height: 40px; border-radius: 10px; border: 2px solid #5963c4;
+    background: rgba(21, 24, 74, .8); color: #fff; font-size: 16px; font-weight: bold; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<canvas id="spel" aria-label="Ruimteschip spel"></canvas>
+
+<div id="knoppen">
+  <button id="geluidKnop" type="button" title="Geluid aan of uit">&#9834;</button>
+  <button id="pauzeKnop" type="button" title="Pauze">II</button>
+</div>
+
+<div class="scherm" id="startScherm">
+  <div class="kader">
+    <h1>Ruimteschip<br>alien fighter game</h1>
+    <p>Hoi Tobias! De aliens komen eraan. Red de ruimte!</p>
+    <div class="uitleg">
+      <p><b>Computer:</b> beweeg met de pijltjes, WASD of de muis. Schiet met de spatiebalk of houd de muisknop in. P = pauze.</p>
+      <p><b>Gsm of tablet:</b> schuif met je vinger. Je schip schiet vanzelf zolang je het scherm aanraakt.</p>
+      <p><b>Pak de bollen:</b> <b style="color:#ffb02e">3</b> = meer kogels, <b style="color:#ffe14d">S</b> = snel schieten, <b style="color:#4dd8ff">O</b> = schild, <b style="color:#ff6b8a">&#9829;</b> = extra leven, <b style="color:#c58bff">B</b> = bom.</p>
+      <p>Er zijn 5 levels. Aan het einde van elk level wacht een eindbaas!</p>
+    </div>
+    <button class="groot" id="startKnop" type="button">Start</button><br>
+    <a class="terug" href="../">&larr; Alle spellen</a>
+  </div>
+</div>
+
+<div class="scherm" id="pauzeScherm" hidden>
+  <div class="kader">
+    <h2>Pauze</h2>
+    <p>Even uitrusten, piloot.</p>
+    <button class="groot" id="verderKnop" type="button">Verder</button><br>
+    <a class="terug" href="../">&larr; Alle spellen</a>
+  </div>
+</div>
+
+<div class="scherm" id="eindScherm" hidden>
+  <div class="kader">
+    <h2 id="eindTitel"></h2>
+    <p id="eindTekst"></p>
+    <p id="eindScore"></p>
+    <button class="groot" id="opnieuwKnop" type="button">Opnieuw</button><br>
+    <a class="terug" href="../">&larr; Alle spellen</a>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ---------- Basis ----------
+const B = 480, H = 720;               // grootte van de speelwereld
+const canvas = document.getElementById("spel");
+const ctx = canvas.getContext("2d");
+const el = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const klem = (v, a, b) => Math.max(a, Math.min(b, v));
+const raakt = (a, b, extra) => {
+  const dx = a.x - b.x, dy = a.y - b.y, r = a.r + b.r + (extra || 0);
+  return dx * dx + dy * dy < r * r;
+};
+
+let schaal = 1, offX = 0, offY = 0, dpr = 1;
+
+function pasAan() {
+  const w = window.innerWidth, h = window.innerHeight;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  schaal = Math.min(w / B, h / H);
+  offX = (w - B * schaal) / 2;
+  offY = (h - H * schaal) / 2;
+  const k = el("knoppen").style;
+  // knoppen naast het speelveld als daar plaats is, anders rechtsboven onder de score
+  if (offX >= 100) { k.right = (offX - 96) + "px"; k.top = (offY + 8) + "px"; }
+  else { k.right = (offX + 6) + "px"; k.top = (offY + 62 * schaal) + "px"; }
+}
+window.addEventListener("resize", pasAan);
+window.addEventListener("orientationchange", pasAan);
+
+// ---------- Geluid (zelf gemaakt) ----------
+let audio = null, geluidAan = true;
+
+function startGeluid() {
+  try {
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+  } catch (e) { audio = null; }
+}
+
+function piep(van, naar, duur, soort, volume) {
+  if (!audio || !geluidAan) return;
+  const t = audio.currentTime;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = soort || "square";
+  o.frequency.setValueAtTime(van, t);
+  o.frequency.exponentialRampToValueAtTime(naar, t + duur);
+  g.gain.setValueAtTime(volume || 0.05, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + duur);
+  o.connect(g); g.connect(audio.destination);
+  o.start(t); o.stop(t + duur);
+}
+
+// ---------- Spelgegevens ----------
+const SOORTEN = {
+  groentje: { r: 18, hp: 1, punten: 10, kleur: "#5ee65e" },
+  zigzag:   { r: 18, hp: 1, punten: 20, kleur: "#c77dff" },
+  duiker:   { r: 16, hp: 1, punten: 30, kleur: "#ff5d5d" },
+  schieter: { r: 22, hp: 2, punten: 40, kleur: "#4dd8ff" },
+  dikzak:   { r: 28, hp: 4, punten: 50, kleur: "#ffa13d" }
+};
+
+const LEVELS = [
+  { naam: "De maan",         aantal: 18, tussen: 1.05, types: ["groentje", "groentje", "zigzag"],
+    baas: "Koning Slijm",    hp: 40,  kleur: "#57d95a" },
+  { naam: "Rode planeet",    aantal: 24, tussen: 0.95, types: ["groentje", "zigzag", "zigzag", "duiker"],
+    baas: "Kapitein Tentakel", hp: 60, kleur: "#e0559c" },
+  { naam: "Rotsengordel",    aantal: 28, tussen: 0.9,  types: ["groentje", "zigzag", "duiker", "schieter"],
+    baas: "Generaal Kristal", hp: 80, kleur: "#3fb8e8" },
+  { naam: "IJsringen",       aantal: 32, tussen: 0.85, types: ["zigzag", "duiker", "schieter", "dikzak"],
+    baas: "Dikke Brom",      hp: 105, kleur: "#f0872e" },
+  { naam: "Alienthuis",      aantal: 36, tussen: 0.8,  types: ["groentje", "zigzag", "duiker", "schieter", "dikzak"],
+    baas: "De Alienkeizer",  hp: 140, kleur: "#9a5cff" }
+];
+
+const BOLLEN = {
+  drie:  { teken: "3", kleur: "#ffb02e", tekst: "Meer kogels!" },
+  snel:  { teken: "S", kleur: "#ffe14d", tekst: "Snel schieten!" },
+  schild:{ teken: "O", kleur: "#4dd8ff", tekst: "Schild!" },
+  leven: { teken: "♥", kleur: "#ff6b8a", tekst: "Extra leven!" },
+  bom:   { teken: "B", kleur: "#c58bff", tekst: "BOEM!" }
+};
+
+const sterren = [];
+for (let i = 0; i < 90; i++) sterren.push({ x: rand(0, B), y: rand(0, H), s: rand(0.6, 2.4) });
+
+let status = "start";   // start, spelen, pauze, einde
+let schip, kogels, aliens, vijandKogels, bollen, vonken, baas;
+let score, levelNr, fase, faseTijd, teSpawnen, spawnTijd, zonderBol;
+let melding = "", meldingTijd = 0, tijd = 0, schud = 0;
+let record = 0;
+try { record = Number(localStorage.getItem("tobiasRuimteRecord")) || 0; } catch (e) {}
+
+function nieuwSpel() {
+  schip = { x: B / 2, y: H - 90, r: 15, levens: 3, onkwetsbaar: 2, schild: false,
+            drie: 0, snel: 0, wacht: 0 };
+  score = 0; levelNr = 0; zonderBol = 0; schud = 0;
+  startLevel();
+}
+
+function startLevel() {
+  kogels = []; aliens = []; vijandKogels = []; bollen = []; vonken = []; baas = null;
+  fase = "golf";
+  teSpawnen = LEVELS[levelNr].aantal;
+  spawnTijd = 1.5;
+  zeg("Level " + (levelNr + 1) + ": " + LEVELS[levelNr].naam, 2.2);
+}
+
+function zeg(tekst, duur) { melding = tekst; meldingTijd = duur || 1.5; }
+
+// ---------- Vijanden ----------
+function maakAlien(type, x, y) {
+  const s = SOORTEN[type];
+  const a = { type, x: x === undefined ? rand(40, B - 40) : x, y: y === undefined ? -30 : y,
+              r: s.r, hp: s.hp, t: rand(0, 6), vx: 0, vy: 0, flits: 0,
+              schietTijd: rand(1.2, 2.4), leeftijd: 0, duikt: false, weg: false };
+  a.basisX = klem(a.x, 80, B - 80);
+  a.stopY = rand(90, 260);
+  return a;
+}
+
+function vijandSchot(x, y, hoek, snelheid) {
+  vijandKogels.push({ x, y, r: 6, vx: Math.cos(hoek) * snelheid, vy: Math.sin(hoek) * snelheid, weg: false });
+}
+
+const hoekNaarSchip = (x, y) => Math.atan2(schip.y - y, schip.x - x);
+
+function beweegAlien(a, dt) {
+  const vlug = 1 + levelNr * 0.08;
+  a.t += dt; a.leeftijd += dt; a.flits = Math.max(0, a.flits - dt);
+  if (a.type === "groentje") {
+    a.y += 80 * vlug * dt;
+    a.x += Math.sin(a.t * 2) * 20 * dt;
+  } else if (a.type === "zigzag") {
+    a.y += 70 * vlug * dt;
+    a.x = a.basisX + Math.sin(a.leeftijd * 2.4) * 70;
+  } else if (a.type === "dikzak") {
+    a.y += 42 * vlug * dt;
+  } else if (a.type === "duiker") {
+    if (!a.duikt) {
+      a.y += 90 * dt;
+      if (a.y > 110) {
+        const h = hoekNaarSchip(a.x, a.y), v = 210 * vlug;
+        a.vx = Math.cos(h) * v; a.vy = Math.max(120, Math.sin(h) * v); a.duikt = true;
+      }
+    } else { a.x += a.vx * dt; a.y += a.vy * dt; }
+  } else if (a.type === "schieter") {
+    if (a.leeftijd > 9) a.y += 120 * dt;          // gaat na een tijdje weg
+    else if (a.y < a.stopY) a.y += 90 * dt;
+    else {
+      a.x += Math.sin(a.t * 1.3) * 60 * dt;
+      a.schietTijd -= dt;
+      if (a.schietTijd <= 0) {
+        a.schietTijd = 2.4 - levelNr * 0.15;
+        vijandSchot(a.x, a.y + 16, hoekNaarSchip(a.x, a.y), 170 + levelNr * 10);
+      }
+    }
+  }
+  a.x = klem(a.x, a.r, B - a.r);
+  if (a.y > H + 50) a.weg = true;
+}
+
+function maakBaas() {
+  const L = LEVELS[levelNr];
+  baas = { x: B / 2, y: -90, r: 58, hp: L.hp, maxHp: L.hp, t: 0, schietTijd: 2, hulpTijd: 5,
+           flits: 0, kado: false };
+  fase = "baas";
+  zeg("Eindbaas: " + L.baas + "!", 2.5);
+  piep(110, 55, 0.8, "sawtooth", 0.12);
+}
+
+function beweegBaas(dt) {
+  baas.flits = Math.max(0, baas.flits - dt);
+  if (baas.y < 135) { baas.y += 80 * dt; return; }
+  baas.t += dt;
+  const boos = baas.hp < baas.maxHp / 2;
+  baas.x = B / 2 + Math.sin(baas.t * (0.6 + levelNr * 0.08)) * 165;
+  baas.y = 135 + Math.sin(baas.t * 1.7) * 18;
+  baas.schietTijd -= dt;
+  if (baas.schietTijd <= 0) {
+    baas.schietTijd = (boos ? 1.15 : 1.6) - levelNr * 0.05;
+    const x = baas.x, y = baas.y + 40, v = 160 + levelNr * 10, omlaag = Math.PI / 2;
+    const mik = hoekNaarSchip(x, y);
+    const aanval = levelNr < 4 ? levelNr : Math.floor(baas.t / 4) % 4;
+    if (aanval === 0) {                          // drie kogels omlaag
+      for (let i = -1; i <= 1; i++) vijandSchot(x, y, omlaag + i * 0.35, v);
+    } else if (aanval === 1) {                   // mikken op het schip
+      for (let i = -1; i <= 1; i += 2) vijandSchot(x, y, mik + i * 0.1, v + 20);
+    } else if (aanval === 2) {                   // waaier
+      for (let i = -2; i <= 2; i++) vijandSchot(x, y, omlaag + i * 0.32, v);
+    } else {                                     // twee kanonnen
+      vijandSchot(x - 42, y, omlaag, v + 30);
+      vijandSchot(x + 42, y, omlaag, v + 30);
+      vijandSchot(x, y, mik, v);
+    }
+    piep(220, 120, 0.15, "triangle", 0.05);
+  }
+  if (levelNr >= 1) {                            // hulpjes
+    baas.hulpTijd -= dt;
+    if (baas.hulpTijd <= 0) {
+      baas.hulpTijd = 6;
+      if (aliens.length < 3) aliens.push(maakAlien("groentje", baas.x, baas.y + 40));
+    }
+  }
+}
+
+// ---------- Raken ----------
+function knal(x, y, kleur, aantal) {
+  for (let i = 0; i < aantal; i++) {
+    const h = rand(0, Math.PI * 2), v = rand(40, 220);
+    vonken.push({ x, y, vx: Math.cos(h) * v, vy: Math.sin(h) * v, leven: rand(0.3, 0.7), kleur, s: rand(2, 5) });
+  }
+}
+
+function maakBol(x, y, type) {
+  if (!type) {
+    const kans = ["drie", "drie", "drie", "snel", "snel", "snel", "schild", "schild", "bom", "leven"];
+    type = kans[Math.floor(Math.random() * kans.length)];
+  }
+  bollen.push({ x: klem(x, 20, B - 20), y, r: 16, type, weg: false });
+}
+
+function schadeAlien(a, schade) {
+  if (a.weg) return;
+  a.hp -= schade; a.flits = 0.1;
+  if (a.hp > 0) { piep(300, 200, 0.05, "square", 0.03); return; }
+  a.weg = true;
+  score += SOORTEN[a.type].punten;
+  knal(a.x, a.y, SOORTEN[a.type].kleur, 12);
+  piep(400, 60, 0.18, "sawtooth", 0.06);
+  zonderBol++;
+  if (Math.random() < 0.1 || zonderBol >= 9) { maakBol(a.x, a.y); zonderBol = 0; }
+}
+
+function schadeBaas(schade) {
+  if (!baas || baas.hp <= 0) return;
+  baas.hp -= schade; baas.flits = 0.08;
+  if (!baas.kado && baas.hp <= baas.maxHp / 2) {
+    baas.kado = true;
+    maakBol(baas.x, baas.y + 50, schip.levens < 3 ? "leven" : "schild");
+  }
+  if (baas.hp > 0) return;
+  score += 500 * (levelNr + 1);
+  for (let i = 0; i < 6; i++) knal(baas.x + rand(-50, 50), baas.y + rand(-40, 40), LEVELS[levelNr].kleur, 18);
+  piep(300, 30, 0.9, "sawtooth", 0.14);
+  schud = 0.5;
+  for (const a of aliens) a.weg = true;
+  vijandKogels = [];
+  baas = null;
+  fase = "klaar";
+  faseTijd = 3;
+  zeg(levelNr === LEVELS.length - 1 ? "Je hebt gewonnen!" : "Level gehaald! Super!", 3);
+}
+
+function schipGeraakt() {
+  if (schip.onkwetsbaar > 0 || fase === "klaar" || status !== "spelen") return;
+  schud = 0.3;
+  if (schip.schild) {
+    schip.schild = false; schip.onkwetsbaar = 1.2;
+    piep(500, 150, 0.25, "triangle", 0.1);
+    return;
+  }
+  schip.levens--;
+  schip.onkwetsbaar = 2.2;
+  knal(schip.x, schip.y, "#ffcf4d", 24);
+  piep(200, 40, 0.5, "sawtooth", 0.14);
+  if (schip.levens <= 0) einde(false);
+}
+
+function pakBol(type) {
+  zeg(BOLLEN[type].tekst, 1.2);
+  piep(500, 1200, 0.25, "triangle", 0.1);
+  if (type === "drie") schip.drie = 12;
+  else if (type === "snel") schip.snel = 12;
+  else if (type === "schild") schip.schild = true;
+  else if (type === "leven") {
+    if (schip.levens < 5) schip.levens++;
+    else score += 200;
+  } else if (type === "bom") {
+    schud = 0.4;
+    vijandKogels = [];
+    for (const a of aliens) if (a.y > -a.r) schadeAlien(a, 99);
+    if (baas && baas.y >= 130) schadeBaas(12);
+  }
+}
+
+function einde(gewonnen) {
+  status = "einde";
+  const nieuw = score > record;
+  if (nieuw) {
+    record = score;
+    try { localStorage.setItem("tobiasRuimteRecord", String(record)); } catch (e) {}
+  }
+  el("eindTitel").textContent = gewonnen ? "Gewonnen!" : "Oeps, game over";
+  el("eindTitel").style.color = gewonnen ? "#ffe14d" : "#ff8f8f";
+  el("eindTekst").textContent = gewonnen
+    ? "Knap gedaan, Tobias! Je hebt alle eindbazen verslagen."
+    : "Goed geprobeerd! Je kwam tot level " + (levelNr + 1) + ". Probeer het nog eens.";
+  el("eindScore").textContent = "Score: " + score + (nieuw ? " - nieuw record!" : " - record: " + record);
+  el("eindScherm").hidden = false;
+  vinger = null; muisIn = false; toetsen.clear();
+  if (gewonnen) [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => piep(f, f, 0.3, "triangle", 0.1), i * 180));
+}
+
+// ---------- Update ----------
+const toetsen = new Set();
+let muisDoel = null, muisIn = false, vinger = null;
+
+function schiet() {
+  const y = schip.y - 20;
+  kogels.push({ x: schip.x, y, r: 5, vx: 0, weg: false });
+  if (schip.drie > 0) {
+    kogels.push({ x: schip.x - 8, y: y + 6, r: 5, vx: -120, weg: false });
+    kogels.push({ x: schip.x + 8, y: y + 6, r: 5, vx: 120, weg: false });
+  }
+  piep(900, 300, 0.07, "square", 0.02);
+}
+
+function update(dt) {
+  // bewegen
+  let dx = 0, dy = 0;
+  if (toetsen.has("ArrowLeft") || toetsen.has("KeyA")) dx--;
+  if (toetsen.has("ArrowRight") || toetsen.has("KeyD")) dx++;
+  if (toetsen.has("ArrowUp") || toetsen.has("KeyW")) dy--;
+  if (toetsen.has("ArrowDown") || toetsen.has("KeyS")) dy++;
+  if (dx || dy) {
+    muisDoel = null;
+    const v = 330 / Math.hypot(dx, dy);
+    schip.x += dx * v * dt; schip.y += dy * v * dt;
+  } else if (muisDoel) {
+    const mx = muisDoel.x - schip.x, my = muisDoel.y - schip.y;
+    const d = Math.hypot(mx, my), stap = Math.min(d, 600 * dt);
+    if (d > 0.5) { schip.x += mx / d * stap; schip.y += my / d * stap; }
+  }
+  schip.x = klem(schip.x, 22, B - 22);
+  schip.y = klem(schip.y, H * 0.35, H - 28);
+
+  schip.onkwetsbaar = Math.max(0, schip.onkwetsbaar - dt);
+  schip.drie = Math.max(0, schip.drie - dt);
+  schip.snel = Math.max(0, schip.snel - dt);
+  schip.wacht -= dt;
+  if ((toetsen.has("Space") || muisIn || vinger !== null) && schip.wacht <= 0) {
+    schiet();
+    schip.wacht = schip.snel > 0 ? 0.11 : 0.24;
+  }
+
+  // nieuwe aliens en fases
+  const L = LEVELS[levelNr];
+  if (fase === "golf") {
+    spawnTijd -= dt;
+    if (teSpawnen > 0 && spawnTijd <= 0) {
+      aliens.push(maakAlien(L.types[Math.floor(Math.random() * L.types.length)]));
+      teSpawnen--;
+      spawnTijd = L.tussen * rand(0.7, 1.3);
+    }
+    if (teSpawnen === 0 && aliens.length === 0) { fase = "wacht"; faseTijd = 1.5; zeg("Pas op... daar komt de baas!", 1.5); }
+  } else if (fase === "wacht") {
+    faseTijd -= dt;
+    if (faseTijd <= 0) maakBaas();
+  } else if (fase === "klaar") {
+    faseTijd -= dt;
+    if (faseTijd <= 0) {
+      if (levelNr === LEVELS.length - 1) { einde(true); return; }
+      levelNr++;
+      startLevel();
+      return;
+    }
+  }
+
+  for (const a of aliens) beweegAlien(a, dt);
+  if (baas) beweegBaas(dt);
+
+  for (const k of kogels) {
+    k.x += k.vx * dt; k.y -= 560 * dt;
+    if (k.y < -20) { k.weg = true; continue; }
+    for (const a of aliens) {
+      if (!a.weg && a.y > -a.r / 2 && raakt(k, a)) { k.weg = true; schadeAlien(a, 1); break; }
+    }
+    if (!k.weg && baas && baas.y > 0 && raakt(k, baas)) {
+      k.weg = true;
+      if (baas.y >= 130) schadeBaas(1);     // pas kwetsbaar als hij helemaal binnen is
+    }
+  }
+
+  for (const v of vijandKogels) {
+    v.x += v.vx * dt; v.y += v.vy * dt;
+    if (v.y > H + 20 || v.y < -40 || v.x < -20 || v.x > B + 20) v.weg = true;
+    else if (raakt(v, schip, -3)) { v.weg = true; schipGeraakt(); }
+  }
+
+  for (const a of aliens) {
+    if (!a.weg && raakt(a, schip, -5)) {
+      if (schip.onkwetsbaar <= 0) { schipGeraakt(); schadeAlien(a, 99); }
+    }
+  }
+  if (baas && raakt(baas, schip, -10)) schipGeraakt();
+
+  for (const p of bollen) {
+    p.y += 95 * dt;
+    if (p.y > H + 20) p.weg = true;
+    else if (raakt(p, schip, 8)) { p.weg = true; pakBol(p.type); }
+  }
+
+  kogels = kogels.filter(k => !k.weg);
+  aliens = aliens.filter(a => !a.weg);
+  vijandKogels = vijandKogels.filter(v => !v.weg);
+  bollen = bollen.filter(p => !p.weg);
+}
+
+function updateAchtergrond(dt) {
+  tijd += dt;
+  for (const s of sterren) {
+    s.y += s.s * 28 * dt;
+    if (s.y > H) { s.y = 0; s.x = rand(0, B); }
+  }
+  if (vonken) {
+    for (const v of vonken) { v.x += v.vx * dt; v.y += v.vy * dt; v.leven -= dt; }
+    vonken = vonken.filter(v => v.leven > 0);
+  }
+  meldingTijd = Math.max(0, meldingTijd - dt);
+  schud = Math.max(0, schud - dt);
+}
+
+// ---------- Tekenen ----------
+function ovaal(x, y, rx, ry, kleur) {
+  ctx.fillStyle = kleur;
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+}
+function vorm(punten, kleur) {
+  ctx.fillStyle = kleur;
+  ctx.beginPath();
+  ctx.moveTo(punten[0], punten[1]);
+  for (let i = 2; i < punten.length; i += 2) ctx.lineTo(punten[i], punten[i + 1]);
+  ctx.closePath(); ctx.fill();
+}
+function oog(x, y, r) {
+  ovaal(x, y, r, r, "#fff");
+  ovaal(x, y + r * 0.25, r * 0.5, r * 0.5, "#111");
+}
+function lijn(x1, y1, x2, y2, x3, y3, kleur, dik) {
+  ctx.strokeStyle = kleur; ctx.lineWidth = dik; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(x2, y2, x3, y3); ctx.stroke();
+}
+function tekst(t, x, y, grootte, kleur, uitlijn) {
+  ctx.font = "bold " + grootte + "px 'Trebuchet MS', sans-serif";
+  ctx.textAlign = uitlijn || "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = kleur; ctx.fillText(t, x, y);
+}
+
+function tekenSchip() {
+  if (schip.onkwetsbaar > 0 && Math.floor(tijd * 12) % 2 === 0) ctx.globalAlpha = 0.35;
+  ctx.save(); ctx.translate(schip.x, schip.y);
+  const vlam = 14 + Math.sin(tijd * 40) * 5;
+  vorm([-8, 14, 0, 16 + vlam, 8, 14], "#ff8a1f");
+  vorm([-4, 14, 0, 12 + vlam * 0.7, 4, 14], "#ffe14d");
+  vorm([-8, -2, -26, 18, -8, 14], "#e8423f");
+  vorm([8, -2, 26, 18, 8, 14], "#e8423f");
+  vorm([0, -26, 11, -6, 10, 16, -10, 16, -11, -6], "#e9eef7");
+  vorm([0, -26, 7, -14, -7, -14], "#e8423f");
+  ovaal(0, -2, 6, 8, "#38b6ff");
+  ovaal(-2, -5, 2, 3, "#d8f4ff");
+  ctx.restore();
+  ctx.globalAlpha = 1;
+  if (schip.schild) {
+    ctx.strokeStyle = "rgba(77,216,255," + (0.6 + Math.sin(tijd * 6) * 0.25) + ")";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(schip.x, schip.y, 32, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+function tekenAlien(a) {
+  const k = a.flits > 0 ? "#ffffff" : SOORTEN[a.type].kleur;
+  const w = Math.sin(a.t * 6) * 4;
+  ctx.save(); ctx.translate(a.x, a.y);
+  if (a.type === "groentje") {
+    lijn(-8, -12, -14, -22, -12 - w, -24, k, 3);
+    lijn(8, -12, 14, -22, 12 + w, -24, k, 3);
+    ovaal(-12 - w, -24, 3, 3, "#ffe14d"); ovaal(12 + w, -24, 3, 3, "#ffe14d");
+    ovaal(0, 0, 18, 16, k);
+    oog(0, -2, 8);
+    lijn(-6, 8, 0, 13, 6, 8, "#14521a", 2);
+  } else if (a.type === "zigzag") {
+    for (let i = -1; i <= 1; i++) lijn(i * 9, 8, i * 9 + w, 15, i * 11 - w, 22, k, 4);
+    ovaal(0, -2, 17, 15, k);
+    oog(-6, -4, 5); oog(6, -4, 5);
+  } else if (a.type === "duiker") {
+    vorm([0, 20, -18, -14, -6, -8, 0, -18, 6, -8, 18, -14], k);
+    oog(-5, -3, 4); oog(5, -3, 4);
+    lijn(-10, -10, -5, -8, -1, -6, "#4d0000", 2);
+    lijn(10, -10, 5, -8, 1, -6, "#4d0000", 2);
+  } else if (a.type === "schieter") {
+    ovaal(0, -7, 12, 13, "#b6f26b");
+    oog(0, -9, 5);
+    ovaal(0, 3, 26, 10, k);
+    for (let i = -1; i <= 1; i++) ovaal(i * 13, 4, 3, 3, Math.floor(a.t * 5 + i + 5) % 2 ? "#fff" : "#ff4f7b");
+  } else {
+    vorm([-22, -14, -26, -30, -10, -23], "#fff0c2");
+    vorm([22, -14, 26, -30, 10, -23], "#fff0c2");
+    ovaal(0, 0, 28, 26, k);
+    oog(-10, -7, 6); oog(10, -7, 6); oog(0, -15, 4);
+    ovaal(0, 11, 13, 7, "#6b2d00");
+    vorm([-9, 6, -5, 12, -2, 6], "#fff"); vorm([9, 6, 5, 12, 2, 6], "#fff");
+  }
+  ctx.restore();
+}
+
+function tekenBaas() {
+  const L = LEVELS[levelNr];
+  const k = baas.flits > 0 ? "#ffffff" : L.kleur;
+  const w = Math.sin(tijd * 5) * 8;
+  const boos = baas.hp < baas.maxHp / 2;
+  ctx.save(); ctx.translate(baas.x, baas.y);
+  if (levelNr === 1) {
+    for (let i = -2; i <= 2; i++) lijn(i * 20, 30, i * 26 + w, 55, i * 24 - w, 72, k, 10);
+  } else if (levelNr === 2) {
+    for (let i = 0; i < 8; i++) {
+      const h = i * Math.PI / 4 + tijd * 0.4;
+      vorm([Math.cos(h) * 76, Math.sin(h) * 66,
+            Math.cos(h + 0.3) * 45, Math.sin(h + 0.3) * 40,
+            Math.cos(h - 0.3) * 45, Math.sin(h - 0.3) * 40], "#bdefff");
+    }
+  } else if (levelNr === 3) {
+    vorm([-50, -20, -80, 10 + w, -48, 25], "#a85412");
+    vorm([50, -20, 80, 10 + w, 48, 25], "#a85412");
+  } else if (levelNr === 4) {
+    vorm([-40, -10, -88, -34 + w, -70, 34, -40, 28], "#5b2fb0");
+    vorm([40, -10, 88, -34 + w, 70, 34, 40, 28], "#5b2fb0");
+  }
+  ovaal(0, 0, 60, levelNr === 3 ? 54 : 48, k);
+  ovaal(-24, -22, 12, 7, "rgba(255,255,255,0.35)");
+  oog(-20, -8, 12); oog(20, -8, 12);
+  if (levelNr >= 2) oog(0, -30, 8);
+  if (boos) {
+    lijn(-34, -26, -20, -20, -8, -16, "#2a0b0b", 4);
+    lijn(34, -26, 20, -20, 8, -16, "#2a0b0b", 4);
+  }
+  ovaal(0, 22, 24, boos ? 13 : 9, "#330a1c");
+  for (let i = -2; i <= 2; i++) vorm([i * 9 - 4, 15, i * 9, 23, i * 9 + 4, 15], "#fff");
+  if (levelNr === 0 || levelNr === 4) vorm([-28, -43, -32, -72, -14, -58, 0, -78, 14, -58, 32, -72, 28, -43], "#ffd23d");
+  ctx.restore();
+}
+
+function teken() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#05061a";
+  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+  const sx = schud > 0 ? rand(-5, 5) : 0, sy = schud > 0 ? rand(-5, 5) : 0;
+  ctx.setTransform(dpr * schaal, 0, 0, dpr * schaal, dpr * (offX + sx), dpr * (offY + sy));
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, B, H); ctx.clip();
+  ctx.fillStyle = "#0c0e2e"; ctx.fillRect(0, 0, B, H);
+  for (const s of sterren) ovaal(s.x, s.y, s.s * 0.7, s.s * 0.7, "rgba(255,255,255," + (s.s / 3 + 0.15) + ")");
+  // planeet op de achtergrond
+  const nr = status === "start" ? 0 : levelNr;
+  ctx.globalAlpha = 0.28;
+  ovaal(390, 210, 70, 70, ["#bfc4d6", "#d9643f", "#8a7a66", "#9fdcff", "#7d4fd1"][nr]);
+  ovaal(368, 190, 16, 14, "#0c0e2e"); ovaal(412, 232, 11, 10, "#0c0e2e");
+  ctx.globalAlpha = 1;
+
+  if (status !== "start") {
+    for (const p of bollen) {
+      const b = BOLLEN[p.type];
+      ovaal(p.x, p.y, 18 + Math.sin(tijd * 8) * 2, 18 + Math.sin(tijd * 8) * 2, "rgba(255,255,255,0.25)");
+      ovaal(p.x, p.y, 15, 15, b.kleur);
+      tekst(b.teken, p.x, p.y + 1, 20, "#171033");
+    }
+    for (const k of kogels) { ovaal(k.x, k.y, 4, 11, "#ffe14d"); ovaal(k.x, k.y, 2, 6, "#fff"); }
+    for (const a of aliens) tekenAlien(a);
+    if (baas) tekenBaas();
+    for (const v of vijandKogels) { ovaal(v.x, v.y, 7, 7, "#ff4fa3"); ovaal(v.x, v.y, 3, 3, "#ffe0f0"); }
+    if (schip.levens > 0) tekenSchip();
+    for (const v of vonken) {
+      ctx.globalAlpha = klem(v.leven * 2, 0, 1);
+      ctx.fillStyle = v.kleur; ctx.fillRect(v.x - v.s / 2, v.y - v.s / 2, v.s, v.s);
+    }
+    ctx.globalAlpha = 1;
+    tekenInfo();
+  }
+  ctx.restore();
+}
+
+function tekenInfo() {
+  for (let i = 0; i < schip.levens; i++) tekst("♥", 22 + i * 28, 26, 32, "#ff5d7e");
+  tekst("Score " + score, B - 14, 24, 22, "#fff", "right");
+  tekst("Level " + (levelNr + 1) + "/" + LEVELS.length, B - 14, 48, 15, "#9fc3ff", "right");
+  let y = 56;
+  if (schip.drie > 0) { tekst("Meer kogels " + Math.ceil(schip.drie), 12, y, 15, "#ffb02e", "left"); y += 20; }
+  if (schip.snel > 0) { tekst("Snel " + Math.ceil(schip.snel), 12, y, 15, "#ffe14d", "left"); y += 20; }
+  if (baas) {
+    tekst(LEVELS[levelNr].baas, B / 2, 24, 15, "#fff");
+    ctx.fillStyle = "#3a1530"; ctx.fillRect(B / 2 - 90, 38, 180, 12);
+    ctx.fillStyle = "#ff4f5e"; ctx.fillRect(B / 2 - 90, 38, 180 * klem(baas.hp / baas.maxHp, 0, 1), 12);
+  }
+  if (meldingTijd > 0) {
+    ctx.globalAlpha = klem(meldingTijd * 2, 0, 1);
+    tekst(melding, B / 2, H * 0.43, 28, "#ffe14d");
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---------- Knoppen en besturing ----------
+function begin() {
+  startGeluid();
+  el("startScherm").hidden = true;
+  el("eindScherm").hidden = true;
+  el("pauzeScherm").hidden = true;
+  toetsen.clear(); muisIn = false; muisDoel = null; vinger = null;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  status = "spelen";
+  nieuwSpel();
+}
+
+function pauzeer(aan) {
+  if (aan && status === "spelen") {
+    status = "pauze";
+    el("pauzeScherm").hidden = false;
+    toetsen.clear(); muisIn = false; vinger = null;
+  } else if (!aan && status === "pauze") {
+    status = "spelen";
+    el("pauzeScherm").hidden = true;
+    muisDoel = null;
+    startGeluid();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+}
+
+el("startKnop").addEventListener("click", begin);
+el("opnieuwKnop").addEventListener("click", begin);
+el("verderKnop").addEventListener("click", () => pauzeer(false));
+el("pauzeKnop").addEventListener("click", e => { e.currentTarget.blur(); pauzeer(status === "spelen"); });
+el("geluidKnop").addEventListener("click", e => {
+  geluidAan = !geluidAan;
+  e.currentTarget.style.opacity = geluidAan ? "1" : "0.35";
+  e.currentTarget.blur();
+});
+
+const SPEELTOETSEN = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "KeyW", "KeyS", "Space"];
+
+window.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const opKnop = e.target && (e.target.tagName === "BUTTON" || e.target.tagName === "A");
+  if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) { pauzeer(status === "spelen"); return; }
+  if (e.code === "Enter" && !opKnop && !e.repeat) {
+    if (status === "start" || status === "einde") begin();
+    else if (status === "pauze") pauzeer(false);
+    return;
+  }
+  if (status === "spelen" && SPEELTOETSEN.includes(e.code)) {
+    e.preventDefault();
+    toetsen.add(e.code);
+  }
+});
+window.addEventListener("keyup", e => toetsen.delete(e.code));
+
+function naarWereld(e) { return { x: (e.clientX - offX) / schaal, y: (e.clientY - offY) / schaal }; }
+
+canvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if (status !== "spelen") return;
+  startGeluid();
+  if (e.pointerType === "mouse") {
+    if (e.button === 0) { muisIn = true; muisDoel = naarWereld(e); }
+  } else if (vinger === null) {
+    const p = naarWereld(e);
+    vinger = { id: e.pointerId, x: p.x, y: p.y };
+    muisDoel = null;
+  }
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+});
+
+window.addEventListener("pointermove", e => {
+  if (status !== "spelen") return;
+  if (e.pointerType === "mouse") { muisDoel = naarWereld(e); return; }
+  if (vinger && e.pointerId === vinger.id) {      // schip schuift mee met de vinger
+    const p = naarWereld(e);
+    schip.x = klem(schip.x + (p.x - vinger.x) * 1.3, 22, B - 22);
+    schip.y = klem(schip.y + (p.y - vinger.y) * 1.3, H * 0.35, H - 28);
+    vinger.x = p.x; vinger.y = p.y;
+  }
+});
+
+function los(e) {
+  if (e.pointerType === "mouse") muisIn = false;
+  else if (vinger && e.pointerId === vinger.id) vinger = null;
+}
+window.addEventListener("pointerup", los);
+window.addEventListener("pointercancel", los);
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+window.addEventListener("blur", () => pauzeer(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) pauzeer(true); });
+
+// ---------- Spellus ----------
+let vorige = 0;
+function lus(nu) {
+  const dt = Math.min((nu - vorige) / 1000 || 0, 0.04);
+  vorige = nu;
+  if (status !== "pauze") {
+    updateAchtergrond(dt);
+    if (status === "spelen") update(dt);
+  }
+  el("knoppen").style.visibility = status === "spelen" ? "visible" : "hidden";
+  teken();
+  requestAnimationFrame(lus);
+}
+
+pasAan();
+requestAnimationFrame(lus);
+</script>
+</body>
+</html>

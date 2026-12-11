@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex">
+<title>Milan en de Vuurdraak</title>
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#1b1440;
+    font-family: "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  canvas { position:fixed; left:0; top:0; width:100%; height:100%; touch-action:none; display:block; }
+  .scherm { position:fixed; inset:0; display:flex; overflow:auto; background:rgba(20,12,50,.72); z-index:5; }
+  .kaart { margin:auto; box-sizing:border-box; width:min(92vw,460px); background:#fff8e7; color:#2b2150;
+    border:5px solid #ff9d2e; border-radius:24px; padding:18px 20px; text-align:center; }
+  h1 { margin:0 0 8px; font-size:clamp(24px,6vw,34px); color:#d2461b; }
+  p { margin:7px 0; font-size:clamp(14px,3.8vw,17px); line-height:1.35; }
+  button.groot { font:inherit; font-size:28px; font-weight:bold; margin-top:10px; padding:12px 46px;
+    border:0; border-radius:40px; background:#2fae4a; color:#fff; box-shadow:0 5px 0 #1d7a31; cursor:pointer; }
+  button.groot:active { transform:translateY(3px); box-shadow:0 2px 0 #1d7a31; }
+  button.groot:disabled { opacity:.5; }
+  #pauzeknop { position:fixed; right:10px; top:10px; width:48px; height:48px; z-index:4;
+    border-radius:50%; border:3px solid #fff; background:rgba(0,0,0,.4); color:#fff; font-size:18px;
+    font-weight:bold; cursor:pointer; }
+  #terug { position:fixed; left:10px; bottom:8px; z-index:6; color:#fff; font-size:14px;
+    background:rgba(0,0,0,.55); padding:6px 10px; border-radius:14px; text-decoration:none; }
+  .verborgen { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="spel" aria-label="Spel: je bent een draak die vecht tegen slechterikken"></canvas>
+
+<button id="pauzeknop" class="verborgen" aria-label="Pauze">II</button>
+
+<div id="startscherm" class="scherm">
+  <div class="kaart">
+    <h1>Milan en de Vuurdraak</h1>
+    <p><b>Je bent een draak die vecht tegen slechterikken!</b></p>
+    <p>Spuw vuur, ontwijk hun ballen en versla 3 eindbazen.</p>
+    <p>💻 <b>Computer:</b> vlieg met de pijltjes, ZQSD of de muis.<br>Vuur met de spatiebalk of de muisknop.</p>
+    <p>📱 <b>Gsm of tablet:</b> sleep met je vinger om te vliegen.<br>Zolang je vinger op het scherm is, spuw je vuur.</p>
+    <p>❤️ geeft een leven terug. 🌶️ geeft drie vlammen tegelijk!</p>
+    <button class="groot" id="startknop">Start</button>
+  </div>
+</div>
+
+<div id="pauzescherm" class="scherm verborgen">
+  <div class="kaart">
+    <h1>Pauze</h1>
+    <p>Even uitrusten, draak.</p>
+    <button class="groot" id="verderknop">Verder</button>
+  </div>
+</div>
+
+<div id="eindscherm" class="scherm verborgen">
+  <div class="kaart">
+    <h1 id="eindtitel"></h1>
+    <p id="eindtekst"></p>
+    <p id="eindscore"></p>
+    <button class="groot" id="opnieuwknop">Opnieuw</button>
+  </div>
+</div>
+
+<a id="terug" href="../">← Alle spellen</a>
+
+<script>
+"use strict";
+const canvas = document.getElementById("spel");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+
+const MAX_LEVENS = 5;
+const LEVELS = [
+  { naam:"Het Groene Bos", lucht:["#7fd4ff","#d9f6ff"], grond:"#4caf50", heuvel:"#81c784",
+    golven:[ {slijm:5}, {slijm:5, vleermuis:3}, {slijm:6, vleermuis:5} ],
+    baas:{ soort:"slijmkoning", naam:"Koning Slijm", leven:30 } },
+  { naam:"De Donkere Grot", lucht:["#241a45","#4b3a78"], grond:"#4e4259", heuvel:"#38304c",
+    golven:[ {vleermuis:7}, {vleermuis:5, trol:2}, {slijm:5, vleermuis:5, trol:3} ],
+    baas:{ soort:"vleerbaas", naam:"De Reuzenvleermuis", leven:45 } },
+  { naam:"Het Boze Kasteel", lucht:["#ff8a65","#ffd180"], grond:"#6d5a50", heuvel:"#9c7b6b",
+    golven:[ {trol:4, vleermuis:4}, {slijm:8, trol:3}, {slijm:5, vleermuis:6, trol:4} ],
+    baas:{ soort:"tovenaar", naam:"Eindbaas: Tovenaar Grompel", leven:70 } }
+];
+
+let W = 800, H = 600, schaal = 1;
+let toestand = "start";          // start, spel, pauze, einde
+let draak, vlammen, vijanden, ballen, vonken, extras, baas;
+let score = 0, level = 0, golf = 0, wachtrij = [], spawnTijd = 0;
+let melding = "", meldingTijd = 0, pauzeTussen = 0, tijd = 0;
+const toetsen = new Set();
+let muisDoel = null, muisVast = false;
+let vinger = null;               // {id, x, y}
+
+function pasAan() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const b = window.innerWidth || 800, h = window.innerHeight || 600;
+  canvas.width = Math.round(b * dpr);
+  canvas.height = Math.round(h * dpr);
+  // de kortste kant van het scherm is altijd 600 spel-eenheden
+  schaal = Math.min(b, h) / 600;
+  W = b / schaal; H = h / schaal;
+  ctx.setTransform(dpr * schaal, 0, 0, dpr * schaal, 0, 0);
+  if (draak) houdBinnen();
+}
+
+function nieuwSpel() {
+  draak = { x:110, y:H/2, r:26, levens:MAX_LEVENS, veilig:0, koeling:0, peper:0 };
+  score = 0; level = 0; tijd = 0;
+  startLevel();
+}
+
+function startLevel() {
+  vlammen = []; vijanden = []; ballen = []; vonken = []; extras = [];
+  baas = null; golf = 0; wachtrij = [];
+  toonMelding("Level " + (level+1) + ": " + LEVELS[level].naam, 2.2);
+  pauzeTussen = 2;
+}
+
+function toonMelding(tekst, duur) { melding = tekst; meldingTijd = duur; }
+
+function startGolf() {
+  const plan = LEVELS[level].golven[golf];
+  wachtrij = [];
+  for (const soort in plan) for (let i = 0; i < plan[soort]; i++) wachtrij.push(soort);
+  for (let i = wachtrij.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [wachtrij[i], wachtrij[j]] = [wachtrij[j], wachtrij[i]];
+  }
+  spawnTijd = 0;
+  toonMelding("Golf " + (golf+1) + " van " + LEVELS[level].golven.length, 1.4);
+}
+
+function maakVijand(soort, x, y) {
+  const basis = {
+    slijm:     { r:24, leven:1, snelheid:110, punten:10 },
+    vleermuis: { r:20, leven:1, snelheid:150, punten:15 },
+    trol:      { r:30, leven:3, snelheid:70,  punten:30 }
+  }[soort];
+  return { soort, x:x === undefined ? W + 40 : x,
+    y:y === undefined ? 90 + Math.random() * (H - 180) : y,
+    r:basis.r, leven:basis.leven, snelheid:basis.snelheid + level * 12, punten:basis.punten,
+    t:Math.random() * 6, schiet:1.5 + Math.random() * 1.5, flits:0 };
+}
+
+function komtBaas() {
+  const b = LEVELS[level].baas;
+  baas = { soort:b.soort, naam:b.naam, leven:b.leven, max:b.leven,
+    x:W + 100, y:H/2, r:70, t:0, schiet:2, helper:5, flits:0 };
+  toonMelding(b.naam + " komt eraan!", 2);
+}
+
+function gooiBal(x, y, hoek, snelheid) {
+  ballen.push({ x, y, vx:Math.cos(hoek) * snelheid, vy:Math.sin(hoek) * snelheid, r:11 });
+}
+
+function plof(x, y, kleur, aantal) {
+  for (let i = 0; i < aantal; i++) {
+    const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 180;
+    vonken.push({ x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, leeft:.4 + Math.random()*.4,
+      kleur, r:3 + Math.random()*5 });
+  }
+}
+
+function raakt(a, b, extra) {
+  const dx = a.x - b.x, dy = a.y - b.y, s = a.r + b.r + (extra || 0);
+  return dx*dx + dy*dy < s*s;
+}
+
+function houdBinnen() {
+  draak.x = Math.max(45, Math.min(W - 45, draak.x));
+  draak.y = Math.max(75, Math.min(H - 55, draak.y));
+}
+
+function pijn() {
+  if (draak.veilig > 0 || toestand !== "spel") return;
+  draak.levens--;
+  draak.veilig = 1.8;
+  plof(draak.x, draak.y, "#ff5252", 14);
+  if (draak.levens <= 0) einde(false);
+}
+
+function einde(gewonnen) {
+  toestand = "einde";
+  vinger = null; muisVast = false; toetsen.clear();
+  $("eindtitel").textContent = gewonnen ? "🏆 Je hebt gewonnen!" : "Oei, de draak is moe!";
+  $("eindtekst").textContent = gewonnen
+    ? "Alle slechterikken zijn verslagen. Jij bent de beste draak van het land!"
+    : "Je geraakte tot level " + (level+1) + ". Even uitrusten en dan weer proberen!";
+  $("eindscore").textContent = "Score: " + score;
+  $("eindscherm").classList.remove("verborgen");
+  $("pauzeknop").classList.add("verborgen");
+  $("terug").classList.remove("verborgen");
+  // even wachten, zodat je niet per ongeluk meteen opnieuw start
+  $("opnieuwknop").disabled = true;
+  setTimeout(() => { $("opnieuwknop").disabled = false; }, 900);
+}
+
+function begin() {
+  nieuwSpel();
+  verder();
+}
+
+function verder() {
+  toestand = "spel";
+  toetsen.clear(); muisDoel = null; muisVast = false; vinger = null;
+  for (const id of ["startscherm","pauzescherm","eindscherm","terug"]) $(id).classList.add("verborgen");
+  $("pauzeknop").classList.remove("verborgen");
+}
+
+function pauzeer() {
+  if (toestand !== "spel") return;
+  toestand = "pauze";
+  $("pauzescherm").classList.remove("verborgen");
+  $("terug").classList.remove("verborgen");
+  $("pauzeknop").classList.add("verborgen");
+}
+
+function raakVijand(v) {
+  v.leven--; v.flits = .12;
+  if (v.leven > 0) return;
+  score += v.punten;
+  plof(v.x, v.y, "#ffe14d", 12);
+  const kans = Math.random();
+  if (kans < .07) extras.push({ soort:"hart", x:v.x, y:v.y, r:18 });
+  else if (kans < .15) extras.push({ soort:"peper", x:v.x, y:v.y, r:18 });
+}
+
+function werkBij(dt) {
+  tijd += dt;
+  if (meldingTijd > 0) meldingTijd -= dt;
+
+  // draak bewegen
+  let dx = 0, dy = 0;
+  if (toetsen.has("ArrowLeft")  || toetsen.has("KeyA")) dx--;
+  if (toetsen.has("ArrowRight") || toetsen.has("KeyD")) dx++;
+  if (toetsen.has("ArrowUp")    || toetsen.has("KeyW")) dy--;
+  if (toetsen.has("ArrowDown")  || toetsen.has("KeyS")) dy++;
+  if (dx || dy) {
+    const l = Math.hypot(dx, dy);
+    draak.x += dx / l * 380 * dt; draak.y += dy / l * 380 * dt;
+    muisDoel = null;
+  } else if (muisDoel) {
+    const mx = muisDoel.x - draak.x, my = muisDoel.y - draak.y, a = Math.hypot(mx, my);
+    const stap = Math.min(a, 520 * dt);
+    if (a > 0) { draak.x += mx / a * stap; draak.y += my / a * stap; }
+  }
+  houdBinnen();
+  if (draak.veilig > 0) draak.veilig -= dt;
+  if (draak.peper > 0) draak.peper -= dt;
+
+  // vuur spuwen
+  draak.koeling -= dt;
+  if (draak.koeling <= 0 && (toetsen.has("Space") || muisVast || vinger)) {
+    draak.koeling = .22;
+    const richtingen = draak.peper > 0 ? [-.18, 0, .18] : [0];
+    for (const a of richtingen)
+      vlammen.push({ x:draak.x + 48, y:draak.y - 14, vx:Math.cos(a)*620, vy:Math.sin(a)*620, r:13 });
+  }
+
+  // golven en baas
+  if (pauzeTussen > 0) {
+    pauzeTussen -= dt;
+    if (pauzeTussen <= 0) {
+      if (golf < LEVELS[level].golven.length) startGolf(); else komtBaas();
+    }
+  } else if (wachtrij.length) {
+    spawnTijd -= dt;
+    if (spawnTijd <= 0) {
+      vijanden.push(maakVijand(wachtrij.pop()));
+      spawnTijd = .95 - level * .12;
+    }
+  } else if (!baas && vijanden.length === 0) {
+    golf++;
+    pauzeTussen = 1.2;
+  }
+
+  for (const v of vlammen) { v.x += v.vx*dt; v.y += v.vy*dt; }
+  for (const b of ballen)  { b.x += b.vx*dt; b.y += b.vy*dt; }
+
+  for (const v of vijanden) {
+    v.t += dt; v.flits -= dt;
+    v.x -= v.snelheid * dt;
+    if (v.soort === "vleermuis") v.y += Math.sin(v.t * 4) * 130 * dt;
+    if (v.soort === "slijm") v.y += Math.sin(v.t * 2) * 40 * dt;
+    v.y = Math.max(60, Math.min(H - 60, v.y));
+    if (v.soort === "trol") {
+      v.schiet -= dt;
+      if (v.schiet <= 0 && v.x < W - 20 && v.x > draak.x + 120) {
+        gooiBal(v.x - 20, v.y, Math.atan2(draak.y - v.y, draak.x - v.x), 220 + level*20);
+        v.schiet = 2.6;
+      }
+    }
+  }
+
+  if (baas) werkBaasBij(dt);
+
+  // vlammen raken iets
+  for (const f of vlammen) {
+    for (const v of vijanden) {
+      if (v.leven > 0 && v.x < W + 10 && raakt(f, v)) { f.weg = true; raakVijand(v); break; }
+    }
+    if (f.weg) continue;
+    for (const b of ballen) {
+      if (!b.weg && raakt(f, b, 4)) { f.weg = b.weg = true; score += 2; plof(b.x, b.y, "#ffffff", 5); break; }
+    }
+    if (f.weg) continue;
+    if (baas && baas.x < W - 20 && raakt(f, baas)) {
+      f.weg = true; baas.leven--; baas.flits = .1;
+      plof(f.x, f.y, "#ff9d2e", 3);
+      if (baas.leven <= 0) { baasVerslagen(); return; }
+    }
+  }
+
+  // draak wordt geraakt (iets vergevingsgezind: negatieve marge)
+  for (const v of vijanden)
+    if (v.leven > 0 && raakt(draak, v, -6)) { v.leven = 0; plof(v.x, v.y, "#ffe14d", 8); pijn(); }
+  for (const b of ballen)
+    if (!b.weg && raakt(draak, b, -6)) { b.weg = true; pijn(); }
+  if (baas && raakt(draak, baas, -14)) pijn();
+
+  for (const e of extras) {
+    e.x -= 80 * dt;
+    if (raakt(draak, e, 8)) {
+      e.weg = true;
+      if (e.soort === "hart") draak.levens = Math.min(MAX_LEVENS, draak.levens + 1);
+      else draak.peper = 8;
+      score += 5;
+    }
+  }
+
+  for (const p of vonken) { p.x += p.vx*dt; p.y += p.vy*dt; p.leeft -= dt; }
+
+  vlammen = vlammen.filter(f => !f.weg && f.x < W + 30 && f.y > -30 && f.y < H + 30);
+  ballen = ballen.filter(b => !b.weg && b.x > -30 && b.x < W + 60 && b.y > -30 && b.y < H + 30);
+  vijanden = vijanden.filter(v => v.leven > 0 && v.x > -50);
+  extras = extras.filter(e => !e.weg && e.x > -30);
+  vonken = vonken.filter(p => p.leeft > 0);
+}
+
+function werkBaasBij(dt) {
+  const b = baas;
+  b.t += dt; b.flits -= dt;
+  const doelX = W - 130;
+  if (b.x > doelX) b.x = Math.max(doelX, b.x - 180 * dt);
+  else b.x = doelX;
+  const bereik = Math.max(0, H/2 - 150);
+  b.y = H/2 + Math.sin(b.t * .9) * bereik;
+  if (b.x > doelX) return;
+
+  b.schiet -= dt;
+  if (b.schiet <= 0) {
+    const naarDraak = Math.atan2(draak.y - b.y, draak.x - b.x);
+    if (b.soort === "slijmkoning") {
+      for (const a of [-.3, 0, .3]) gooiBal(b.x - 50, b.y, naarDraak + a, 200);
+      b.schiet = 2.3;
+    } else if (b.soort === "vleerbaas") {
+      for (let i = -2; i <= 2; i++) gooiBal(b.x - 50, b.y, Math.PI + i * .25, 230);
+      b.schiet = 2.1;
+    } else {
+      // de tovenaar wisselt tussen een ring en een gericht schot
+      b.ring = !b.ring;
+      if (b.ring) for (let i = 0; i < 12; i++) gooiBal(b.x, b.y, i * Math.PI / 6 + b.t, 180);
+      else for (const a of [-.15, .15]) gooiBal(b.x - 50, b.y, naarDraak + a, 260);
+      b.schiet = b.leven < b.max / 2 ? 1.5 : 2;
+    }
+  }
+  b.helper -= dt;
+  if (b.helper <= 0) {
+    vijanden.push(maakVijand(b.soort === "vleerbaas" ? "vleermuis" : "slijm", b.x - 40, b.y));
+    b.helper = 5;
+  }
+}
+
+function baasVerslagen() {
+  plof(baas.x, baas.y, "#ffe14d", 60);
+  score += 200 + level * 100;
+  baas = null;
+  if (level >= LEVELS.length - 1) {
+    score += draak.levens * 50;
+    einde(true);
+    return;
+  }
+  level++;
+  draak.levens = Math.min(MAX_LEVENS, draak.levens + 2);
+  draak.veilig = 2;
+  startLevel();
+}
+
+/* ---------- tekenen ---------- */
+function cirkel(x, y, r, kleur) {
+  ctx.fillStyle = kleur;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+}
+function ovaal(x, y, rx, ry, kleur) {
+  ctx.fillStyle = kleur;
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI*2); ctx.fill();
+}
+function vorm(punten, kleur) {
+  ctx.fillStyle = kleur;
+  ctx.beginPath(); ctx.moveTo(punten[0], punten[1]);
+  for (let i = 2; i < punten.length; i += 2) ctx.lineTo(punten[i], punten[i+1]);
+  ctx.closePath(); ctx.fill();
+}
+function oog(x, y, r) {
+  cirkel(x, y, r, "#fff");
+  cirkel(x - r*.3, y, r*.5, "#111");
+}
+function wenkbrauwen(x, y, b) {
+  ctx.strokeStyle = "#111"; ctx.lineWidth = b/4; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - b*1.4, y - b*.5); ctx.lineTo(x - b*.2, y);
+  ctx.moveTo(x + b*1.4, y - b*.5); ctx.lineTo(x + b*.2, y);
+  ctx.stroke();
+}
+
+function tekenAchtergrond() {
+  const l = LEVELS[level];
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, l.lucht[0]); g.addColorStop(1, l.lucht[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 14; i++) {
+    const x = ((i * 197 - tijd * 20) % (W + 200) + W + 200) % (W + 200) - 100;
+    const y = 80 + (i * 97) % Math.max(100, H * .55);
+    if (level === 1) cirkel(x, y, 2 + i % 3, "rgba(255,255,255,.6)");
+    else if (i < 6) {
+      ovaal(x, y, 50, 18, "rgba(255,255,255,.7)");
+      ovaal(x + 20, y - 12, 28, 18, "rgba(255,255,255,.7)");
+    }
+  }
+  for (let i = -1; i * 260 < W + 260; i++) {
+    const x = i * 260 - (tijd * 45) % 260;
+    if (level === 2) {
+      ctx.fillStyle = l.heuvel;
+      ctx.fillRect(x + 60, H - 160, 80, 140);
+      for (let k = 0; k < 3; k++) ctx.fillRect(x + 60 + k*30, H - 178, 20, 20);
+      ctx.fillStyle = "#ffe082"; ctx.fillRect(x + 90, H - 125, 20, 30);
+    } else ovaal(x + 130, H - 10, 180, 100, l.heuvel);
+    if (level === 1) vorm([x, 0, x + 50, 0, x + 25, 80], l.heuvel);
+  }
+  ctx.fillStyle = l.grond; ctx.fillRect(0, H - 30, W, 30);
+}
+
+function tekenDraak() {
+  const d = draak;
+  if (d.veilig > 0 && Math.floor(d.veilig * 10) % 2) return;
+  const flap = Math.sin(tijd * 10) * 16;
+  ctx.save();
+  ctx.translate(d.x, d.y);
+  // staart
+  vorm([-20,0, -62,14, -20,18], "#2e9e4f");
+  vorm([-55,12, -75,0, -68,24], "#ff9d2e");
+  // achterste vleugel
+  vorm([-5,-8, -30,-52 - flap, 14,-16], "#1f7a3a");
+  // lijf en buik
+  ovaal(0, 6, 34, 22, "#3cc464");
+  ovaal(4, 13, 24, 13, "#ffe9a8");
+  // voorste vleugel
+  vorm([-12,0, -42,-42 - flap, -18,-30 - flap*.6, -10,-40 - flap*.7, 12,-4], "#ff9d2e");
+  // pootjes
+  ovaal(-12, 27, 8, 6, "#2e9e4f"); ovaal(14, 27, 8, 6, "#2e9e4f");
+  // hoorns, kop en snuit
+  vorm([18,-30, 12,-52, 30,-34], "#fff1c1");
+  vorm([30,-32, 32,-52, 42,-30], "#fff1c1");
+  cirkel(28, -16, 19, "#3cc464");
+  ovaal(43, -11, 15, 10, "#3cc464");
+  cirkel(52, -15, 2.5, "#145226");
+  oog(31, -22, 6);
+  ctx.restore();
+  if (d.peper > 0) {
+    ctx.font = "22px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("🌶️", d.x, d.y + 54);
+  }
+}
+
+function tekenVijand(v) {
+  const x = v.x, y = v.y, wit = v.flits > 0;
+  if (v.soort === "slijm") {
+    const s = 1 + Math.sin(v.t * 8) * .08;
+    ovaal(x, y + 3, 26*s, 22/s, wit ? "#fff" : "#a64dd6");
+    oog(x - 9, y - 3, 7); oog(x + 9, y - 3, 7);
+    wenkbrauwen(x, y - 10, 9);
+    ovaal(x, y + 12, 8, 3, "#3d1152");
+  } else if (v.soort === "vleermuis") {
+    const f = Math.sin(v.t * 14) * 14, k = wit ? "#fff" : "#5d4a6e";
+    vorm([x-8,y, x-40,y-14-f, x-28,y+6, x-18,y, x-10,y+10], k);
+    vorm([x+8,y, x+40,y-14-f, x+28,y+6, x+18,y, x+10,y+10], k);
+    vorm([x-13,y-8, x-12,y-26, x-2,y-15], k);
+    vorm([x+13,y-8, x+12,y-26, x+2,y-15], k);
+    cirkel(x, y, 16, k);
+    cirkel(x - 6, y - 3, 4, "#ffeb3b"); cirkel(x + 6, y - 3, 4, "#ffeb3b");
+    vorm([x-6,y+6, x-3,y+13, x,y+6], "#fff");
+    vorm([x,y+6, x+3,y+13, x+6,y+6], "#fff");
+  } else {
+    ovaal(x, y + 10, 24, 24, wit ? "#fff" : "#8d6e63");
+    cirkel(x, y - 14, 20, wit ? "#fff" : "#9ccc65");
+    vorm([x-18,y-20, x-36,y-28, x-18,y-8], "#9ccc65");
+    vorm([x+18,y-20, x+36,y-28, x+18,y-8], "#9ccc65");
+    oog(x - 8, y - 17, 6); oog(x + 8, y - 17, 6);
+    wenkbrauwen(x, y - 23, 8);
+    ctx.fillStyle = "#33210f"; ctx.fillRect(x - 9, y - 6, 18, 5);
+    ctx.fillStyle = "#fff"; ctx.fillRect(x - 6, y - 6, 4, 4); ctx.fillRect(x + 3, y - 6, 4, 4);
+  }
+}
+
+function tekenBaas() {
+  const b = baas, x = b.x, y = b.y, wit = b.flits > 0;
+  if (b.soort === "slijmkoning") {
+    const s = 1 + Math.sin(b.t * 5) * .05;
+    ovaal(x, y + 8, 78*s, 68/s, wit ? "#fff" : "#8e24aa");
+    vorm([x-40,y-50, x-44,y-98, x-18,y-72, x,y-104, x+18,y-72, x+44,y-98, x+40,y-50], "#ffd600");
+    oog(x - 25, y - 8, 18); oog(x + 25, y - 8, 18);
+    wenkbrauwen(x, y - 30, 26);
+    ovaal(x, y + 38, 26, 11, "#3d1152");
+  } else if (b.soort === "vleerbaas") {
+    const f = Math.sin(b.t * 7) * 30, k = wit ? "#fff" : "#6a3d7d";
+    vorm([x-30,y, x-120,y-50-f, x-92,y+24, x-62,y+4, x-36,y+36], k);
+    vorm([x+30,y, x+120,y-50-f, x+92,y+24, x+62,y+4, x+36,y+36], k);
+    vorm([x-46,y-25, x-44,y-88, x-8,y-50], k);
+    vorm([x+46,y-25, x+44,y-88, x+8,y-50], k);
+    cirkel(x, y, 56, k);
+    oog(x - 21, y - 12, 15); oog(x + 21, y - 12, 15);
+    wenkbrauwen(x, y - 31, 21);
+    ovaal(x, y + 24, 24, 12, "#2b0a33");
+    vorm([x-18,y+16, x-11,y+36, x-5,y+13], "#fff");
+    vorm([x+5,y+13, x+11,y+36, x+18,y+16], "#fff");
+  } else {
+    vorm([x-62,y+80, x,y-30, x+62,y+80], wit ? "#fff" : "#283593");
+    cirkel(x, y - 14, 32, "#ffcc99");
+    vorm([x-30,y-4, x,y+66, x+30,y-4, x,y+12], "#eceff1");
+    vorm([x-46,y-34, x+8,y-120, x+46,y-34], wit ? "#fff" : "#1a237e");
+    ovaal(x, y - 36, 56, 9, "#1a237e");
+    ctx.fillStyle = "#ffd600"; ctx.font = "26px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("★", x + 6, y - 60);
+    oog(x - 12, y - 18, 8); oog(x + 12, y - 18, 8);
+    wenkbrauwen(x, y - 27, 12);
+    ctx.strokeStyle = "#795548"; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(x - 66, y + 78); ctx.lineTo(x - 66, y - 20); ctx.stroke();
+    cirkel(x - 66, y - 30, 14 + Math.sin(b.t * 8) * 3, "#40e0ff");
+  }
+}
+
+function tekstMetRand(t, x, y, grootte, uitlijning, maxBreedte) {
+  ctx.font = "bold " + grootte + "px 'Trebuchet MS', sans-serif";
+  ctx.textAlign = uitlijning;
+  ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(0,0,0,.65)";
+  ctx.strokeText(t, x, y, maxBreedte);
+  ctx.fillStyle = "#fff"; ctx.fillText(t, x, y, maxBreedte);
+}
+
+function teken() {
+  ctx.textBaseline = "alphabetic";
+  tekenAchtergrond();
+  for (const e of extras) {
+    cirkel(e.x, e.y, 22 + Math.sin(tijd * 6) * 2, "rgba(255,255,255,.75)");
+    ctx.font = "28px sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#c00";
+    ctx.fillText(e.soort === "hart" ? "❤️" : "🌶️", e.x, e.y + 10);
+  }
+  for (const v of vijanden) tekenVijand(v);
+  if (baas) tekenBaas();
+  for (const b of ballen) {
+    cirkel(b.x, b.y, 13, "#311b92");
+    cirkel(b.x, b.y, 7, "#e040fb");
+  }
+  for (const f of vlammen) {
+    cirkel(f.x - 18, f.y + Math.sin(tijd * 40 + f.x) * 3, 7, "rgba(255,87,34,.6)");
+    cirkel(f.x, f.y, 13, "#ff5722");
+    cirkel(f.x + 3, f.y, 8, "#ffc107");
+    cirkel(f.x + 5, f.y, 4, "#fff59d");
+  }
+  tekenDraak();
+  for (const p of vonken) cirkel(p.x, p.y, p.r, p.kleur);
+
+  // bovenbalk: score, levens, level
+  tekstMetRand("Score: " + score, 14, 32, 24, "left");
+  ctx.font = "24px sans-serif"; ctx.textAlign = "left";
+  for (let i = 0; i < MAX_LEVENS; i++) {
+    ctx.fillStyle = "#e53935";
+    ctx.fillText(i < draak.levens ? "❤️" : "🖤", 12 + i * 31, 64);
+  }
+  tekstMetRand("Level " + (level+1) + "/" + LEVELS.length, W/2, 32, 22, "center");
+
+  if (baas) {
+    const b = Math.min(360, W - 40), x = (W - b) / 2;
+    tekstMetRand(baas.naam, W/2, 94, 20, "center", W - 20);
+    ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(x, 102, b, 16);
+    ctx.fillStyle = "#ff1744"; ctx.fillRect(x + 2, 104, (b - 4) * Math.max(0, baas.leven) / baas.max, 12);
+  }
+  if (meldingTijd > 0) tekstMetRand(melding, W/2, H * .4, 36, "center", W - 30);
+}
+
+/* ---------- besturing ---------- */
+const spelToetsen = ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space","KeyW","KeyA","KeyS","KeyD"];
+
+window.addEventListener("keydown", e => {
+  if (e.code === "KeyP" || e.code === "Escape") {
+    if (toestand === "spel") pauzeer(); else if (toestand === "pauze") verder();
+    return;
+  }
+  if (toestand === "spel" && spelToetsen.includes(e.code)) {
+    e.preventDefault();
+    toetsen.add(e.code);
+  } else if (e.code === "Enter" && !e.repeat && e.target.tagName !== "BUTTON" && e.target.tagName !== "A") {
+    if (toestand === "start" || (toestand === "einde" && !$("opnieuwknop").disabled)) begin();
+    else if (toestand === "pauze") verder();
+  }
+});
+window.addEventListener("keyup", e => toetsen.delete(e.code));
+
+function naarSpel(e) { return { x:e.clientX / schaal, y:e.clientY / schaal }; }
+
+canvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if (toestand !== "spel") return;
+  const p = naarSpel(e);
+  if (e.pointerType === "mouse") {
+    if (e.button === 0) { muisVast = true; muisDoel = p; }
+  } else if (!vinger) {
+    vinger = { id:e.pointerId, x:p.x, y:p.y };
+    muisDoel = null;
+  }
+});
+canvas.addEventListener("pointermove", e => {
+  if (toestand !== "spel") return;
+  const p = naarSpel(e);
+  if (e.pointerType === "mouse") muisDoel = p;
+  else if (vinger && e.pointerId === vinger.id) {
+    // de draak beweegt mee met je vinger, zo zit je vinger niet in de weg
+    draak.x += (p.x - vinger.x) * 1.25;
+    draak.y += (p.y - vinger.y) * 1.25;
+    houdBinnen();
+    vinger.x = p.x; vinger.y = p.y;
+  }
+});
+function losgelaten(e) {
+  if (e.pointerType === "mouse") muisVast = false;
+  else if (vinger && e.pointerId === vinger.id) vinger = null;
+}
+window.addEventListener("pointerup", losgelaten);
+window.addEventListener("pointercancel", losgelaten);
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+$("startknop").addEventListener("click", begin);
+$("opnieuwknop").addEventListener("click", begin);
+$("verderknop").addEventListener("click", verder);
+$("pauzeknop").addEventListener("click", pauzeer);
+window.addEventListener("blur", () => { toetsen.clear(); muisVast = false; vinger = null; pauzeer(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) pauzeer(); });
+window.addEventListener("resize", pasAan);
+
+let vorige = 0;
+function lus(nu) {
+  const dt = Math.min(.04, Math.max(0, (nu - vorige) / 1000));
+  vorige = nu;
+  if (toestand === "spel") werkBij(dt);
+  else if (toestand === "start") tijd += dt;
+  teken();
+  requestAnimationFrame(lus);
+}
+
+pasAan();
+nieuwSpel();
+meldingTijd = 0;
+requestAnimationFrame(lus);
+</script>
+</body>
+</html>

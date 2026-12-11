@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Ismael – Uno race game</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#14213d;color:#fff;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
+button:disabled{cursor:default}
+#spel{display:grid;height:100vh;height:100dvh;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr) auto auto minmax(0,auto);
+  grid-template-areas:"kop" "stand" "baan" "melding" "tafel" "hand";
+  gap:6px;padding:6px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+header{grid-area:kop;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+header a{color:#ffd166;text-decoration:none;font-weight:700;padding:4px 0;white-space:nowrap}
+header span{opacity:.7;font-size:11px;text-align:right}
+#stand{grid-area:stand;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.speler{background:#24345c;border-radius:10px;padding:4px 6px;border:3px solid transparent;font-size:12px;line-height:1.35;overflow:hidden;white-space:nowrap}
+.speler.beurt{border-color:#ffd166;background:#34477a}
+.speler b{display:block;font-size:13px}
+.stip{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+#baan{grid-area:baan;position:relative;min-height:0;border-radius:14px;overflow:hidden;background:#3a9d4f}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#melding{grid-area:melding;min-height:2.7em;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(13px,3.6vw,17px);font-weight:700;line-height:1.3}
+#tafel{grid-area:tafel;display:flex;justify-content:center;align-items:center;gap:clamp(8px,3vw,20px)}
+.knop{border-radius:999px;padding:12px 16px;font-weight:900;background:#ffd166;color:#14213d;box-shadow:0 4px 0 #b8860b}
+.knop:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #b8860b}
+.knop:disabled{opacity:.3}
+#unoKnop{background:#ef233c;color:#fff;box-shadow:0 4px 0 #8d0a1b;font-size:20px;font-style:italic}
+#unoKnop.knipper{animation:knipper .5s infinite alternate}
+@keyframes knipper{to{transform:scale(1.18);background:#ff7b00}}
+#kleurVak{font-size:11px;text-align:center;min-width:52px}
+#kleurStip{width:34px;height:34px;border-radius:50%;border:3px solid #fff;margin:0 auto 2px;display:flex;align-items:center;justify-content:center;font-size:16px}
+#hand{grid-area:hand;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:5px;overflow-y:auto;max-height:27vh;max-height:27dvh;padding:9px 2px 3px;-webkit-overflow-scrolling:touch}
+.kaart{--b:clamp(46px,12.5vw,66px);width:var(--b);height:calc(var(--b)*1.42);flex:none;border-radius:9px;border:3px solid #fff;position:relative;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px #0007;color:#fff;overflow:hidden}
+.kaart::before{content:"";position:absolute;inset:14% 7%;background:#ffffff2e;border-radius:50%;transform:rotate(30deg) scaleX(.75)}
+.kaart .groot{position:relative;font-weight:900;font-size:calc(var(--b)*.5);text-shadow:2px 2px 0 #0008;line-height:1}
+.kaart svg{position:relative;width:62%;height:auto}
+.kaart .vorm{position:absolute;top:2px;left:4px;font-size:calc(var(--b)*.2)}
+.kaart .rij{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-size:max(10px,calc(var(--b)*.17));font-weight:800;text-shadow:1px 1px 0 #000a;white-space:nowrap}
+.rood{background:#d90429}.blauw{background:#1565c0}.groen{background:#1b873b}.geel{background:#d99a00}.zwart{background:#222}
+#hand .kaart.kan{transform:translateY(-6px);box-shadow:0 0 0 3px #ffd166,0 6px 8px #0008}
+#hand .kaart.kanniet{filter:brightness(.55)}
+.rug{background:repeating-linear-gradient(45deg,#4a2c82 0 7px,#5e3aa0 7px 14px)}
+#stapel{--b:clamp(46px,12.5vw,62px)}
+#boven .kaart{--b:clamp(46px,12.5vw,62px)}
+#stapel.hint{animation:knipper2 .6s infinite alternate}
+@keyframes knipper2{to{box-shadow:0 0 0 6px #ffd166}}
+.scherm{position:fixed;inset:0;background:#0b1126ee;display:flex;overflow-y:auto;padding:46px 14px 16px;z-index:20}
+.scherm.weg{display:none}
+.vak{margin:auto;width:100%;max-width:440px;background:#24345c;border-radius:20px;padding:18px;text-align:center}
+.vak h1{font-size:clamp(26px,8vw,36px);color:#ffd166;line-height:1.1}
+.vak h2{font-size:24px;color:#ffd166;margin-bottom:10px}
+.vak ul{text-align:left;list-style:none;font-size:14px;line-height:1.4;margin:12px 0}
+.vak li{padding:4px 0;border-bottom:1px solid #ffffff1c}
+.vak .knop{font-size:22px;padding:13px 40px;margin-top:8px}
+.klein{font-size:12px;opacity:.75;margin-top:10px}
+.terug{position:fixed;top:12px;left:14px;color:#ffd166;font-weight:700;text-decoration:none;font-size:14px}
+.keuzes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.keuzes button{padding:26px 8px;border-radius:14px;font-size:20px;font-weight:900;border:3px solid #fff}
+#uitslag{font-size:16px;line-height:1.8;margin:10px 0}
+/* liggend scherm: circuit links, kaarten rechts */
+@media (orientation:landscape) and (max-height:600px){
+  #spel{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr);
+    grid-template-areas:"kop kop" "baan stand" "baan melding" "baan tafel" "baan hand"}
+  #hand{max-height:none;min-height:0}
+  .speler{font-size:11px;padding:2px 4px}
+  .kaart,#stapel,#boven .kaart{--b:42px}
+  #hand .kaart{--b:42px}
+  #tafel{gap:6px;min-width:0}
+  .knop{padding:9px 11px}
+  #unoKnop{font-size:16px}
+  #melding{font-size:13px;min-height:2.6em}
+}
+@media (min-width:700px) and (min-height:700px){#hand .kaart{--b:76px}}
+</style>
+</head>
+<body>
+<div id="spel">
+  <header><a href="../">← Alle spellen</a><span>Uno race game van Ismael · fanproject, niet officieel</span></header>
+  <div id="stand"></div>
+  <div id="baan"><canvas id="doek"></canvas></div>
+  <div id="melding" aria-live="polite"></div>
+  <div id="tafel">
+    <button id="stapel" class="kaart rug" aria-label="Pak een kaart"><span class="rij">PAK</span></button>
+    <div id="boven"></div>
+    <div id="kleurVak"><div id="kleurStip"></div><span id="kleurNaam"></span></div>
+    <button id="pasKnop" class="knop">Pas</button>
+    <button id="unoKnop" class="knop">UNO!</button>
+  </div>
+  <div id="hand"></div>
+</div>
+
+<div id="start" class="scherm">
+  <a class="terug" href="../">← Alle spellen</a>
+  <div class="vak">
+    <h1>🏎️ Uno race game</h1>
+    <p>van Ismael · jij tegen 3 computers</p>
+    <ul>
+      <li>👆 Tik op een kaart met dezelfde <b>kleur</b> of hetzelfde <b>teken</b>. Je auto rijdt vooruit!</li>
+      <li>🔢 Cijferkaart: zoveel vakjes vooruit (0 = 1 vakje).</li>
+      <li>➕ <b>+2</b> / <b>+4</b>: jij rijdt 2 of 4. De volgende pakt kaarten, rijdt achteruit en mist een beurt.</li>
+      <li>⊘ <b>Sla over</b>: jij rijdt 3. De volgende krijgt een lekke band en mist een beurt.</li>
+      <li>⇄ <b>Keer om</b>: jij rijdt 3. De beurt draait om en de koploper (als jij dat niet bent) gaat 2 terug.</li>
+      <li>🌈 <b>Kleurkeuze</b>: kies een kleur en rij 5 met turbo!</li>
+      <li>📣 Nog 2 kaarten? Druk op <b>UNO!</b> Vergeten = 2 kaarten erbij.</li>
+      <li>🏁 Wie eerst aan de finish is of geen kaarten meer heeft, wint.</li>
+    </ul>
+    <button id="startKnop" class="knop">Start!</button>
+    <p class="klein">Fanproject, niet officieel.</p>
+  </div>
+</div>
+
+<div id="kleurScherm" class="scherm weg">
+  <div class="vak">
+    <h2>Kies een kleur</h2>
+    <div class="keuzes" id="keuzes"></div>
+  </div>
+</div>
+
+<div id="einde" class="scherm weg">
+  <a class="terug" href="../">← Alle spellen</a>
+  <div class="vak">
+    <h2 id="eindTitel"></h2>
+    <p id="eindTekst"></p>
+    <div id="uitslag"></div>
+    <button id="opnieuwKnop" class="knop">Opnieuw</button>
+    <p class="klein">Fanproject, niet officieel.</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+const FINISH = 40;
+const KLEUREN = ["rood","blauw","groen","geel"];
+const HEX = {rood:"#d90429",blauw:"#1565c0",groen:"#1b873b",geel:"#d99a00"};
+const VORM = {rood:"●",blauw:"▲",groen:"■",geel:"★",zwart:""};
+const NAMEN = ["Jij","Robbie","Tina","Max"];
+const AUTOKLEUR = ["#ff2e4d","#29b6f6","#b45cff","#ff9f1c"];
+const $ = id => document.getElementById(id);
+
+let G = null;      // het spel
+let wacht = null;  // timer van de volgende stap
+
+function straks(fn, ms){ clearTimeout(wacht); wacht = setTimeout(fn, ms); }
+function schud(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+function nieuwDek(){
+  const d=[];
+  for(const k of KLEUREN){
+    d.push({k,t:"0"});
+    for(let i=0;i<2;i++){
+      for(let n=1;n<=9;n++) d.push({k,t:String(n)});
+      d.push({k,t:"+2"},{k,t:"skip"},{k,t:"keer"});
+    }
+  }
+  for(let i=0;i<4;i++) d.push({k:"zwart",t:"+4"},{k:"zwart",t:"kleur"});
+  return schud(d);
+}
+
+function stappen(c){
+  if(c.t==="+2") return 2;
+  if(c.t==="+4") return 4;
+  if(c.t==="skip"||c.t==="keer") return 3;
+  if(c.t==="kleur") return 5;
+  return Math.max(1, Number(c.t));
+}
+const bovenKaart = () => G.afleg[G.afleg.length-1];
+const magSpelen = c => c.k==="zwart" || c.k===G.kleur || c.t===bovenKaart().t;
+
+function pak(speler, aantal){
+  let gepakt=null;
+  for(let i=0;i<aantal;i++){
+    if(!G.dek.length){
+      const top=G.afleg.pop();
+      G.dek=schud(G.afleg); G.afleg=[top];
+      if(!G.dek.length) G.dek=nieuwDek();   // alle kaarten zijn in handen: nieuw pak erbij
+    }
+    gepakt=G.dek.pop();
+    speler.hand.push(gepakt);
+  }
+  if(speler.hand.length>2) speler.uno=false;
+  return gepakt;
+}
+
+function nieuwSpel(){
+  clearTimeout(wacht);
+  G = {dek:nieuwDek(), afleg:[], beurt:0, richting:1, klaar:false, fase:"mens", kleur:"", gepakt:null, keuze:null,
+       spelers:NAMEN.map((naam,i)=>({naam, i, hand:[], plek:0, toon:0, uno:false, sla:0}))};
+  for(const s of G.spelers) pak(s,7);
+  const eerste=G.dek.findIndex(c=>c.k!=="zwart" && /^\d$/.test(c.t));
+  G.afleg=G.dek.splice(eerste,1);
+  G.kleur=G.afleg[0].k;
+  for(const id of ["start","einde","kleurScherm"]) $(id).classList.add("weg");
+  zeg("Jij mag beginnen! Tik op een kaart die oplicht.");
+  beginBeurt(true);
+}
+
+function zeg(tekst){ $("melding").textContent=tekst; }
+const volgende = (van, n=1) => ((van + G.richting*n) % 4 + 4) % 4;
+function rij(s, n){ s.plek=Math.max(0, Math.min(FINISH, s.plek+n)); }
+
+function beginBeurt(stil){
+  if(G.klaar) return;
+  const s=G.spelers[G.beurt];
+  if(s.sla>0){
+    s.sla--;
+    G.fase="bezig";
+    zeg(s.i===0 ? "Je mist een beurt. Even wachten…" : s.naam+" mist een beurt.");
+    teken_alles();
+    straks(()=>{ G.beurt=volgende(G.beurt); beginBeurt(); }, 1300);
+    return;
+  }
+  G.gepakt=null;
+  if(s.i===0){
+    G.fase="mens";
+    if(!stil) zeg(s.hand.some(magSpelen) ? "Jouw beurt! Kies een kaart." : "Je kunt niet leggen. Tik op PAK.");
+    teken_alles();
+  } else {
+    G.fase="bezig";
+    teken_alles();
+    straks(()=>botZet(s), 1100);
+  }
+}
+
+/* beste kleur = de kleur die je het meest hebt */
+function besteKleur(hand){
+  const tel=k=>hand.filter(c=>c.k===k).length;
+  return schud(KLEUREN.slice()).sort((a,b)=>tel(b)-tel(a))[0];
+}
+
+function botZet(s){
+  const kan=s.hand.filter(magSpelen);
+  let c=null;
+  if(kan.length){
+    // speel meestal de kaart die het verst rijdt, bewaar zwarte kaarten een beetje
+    const score=k=>stappen(k) - (k.k==="zwart"?3:0) + Math.random()*8;
+    c=kan.map(k=>[score(k),k]).sort((a,b)=>b[0]-a[0])[0][1];
+  } else {
+    const nieuw=pak(s,1);
+    if(magSpelen(nieuw)) c=nieuw;
+    else {
+      zeg(s.naam+" pakt een kaart.");
+      teken_alles();
+      straks(()=>{ G.beurt=volgende(G.beurt); beginBeurt(); }, 900);
+      return;
+    }
+  }
+  const rest=s.hand.filter(k=>k!==c);
+  speel(s, c, c.k==="zwart" ? besteKleur(rest) : c.k);
+}
+
+function speel(s, c, kleur){
+  G.fase="bezig";
+  s.hand.splice(s.hand.indexOf(c),1);
+  G.afleg.push(c);
+  G.kleur=kleur;
+  rij(s, stappen(c));
+  const wie = s.i===0 ? "Jij rijdt" : s.naam+" rijdt";
+  let tekst = wie+" "+stappen(c)+" vooruit.";
+  let overslaan=false;
+  const doel=G.spelers[volgende(s.i)];
+  const doelNaam = doel.i===0 ? "Jij" : doel.naam;
+
+  if(c.t==="+2"||c.t==="+4"){
+    const n=Number(c.t.slice(1));
+    pak(doel,n); rij(doel,-n); overslaan=true;
+    tekst+=" "+c.t+"! "+doelNaam+(doel.i===0?" pakt ":" pakt ")+n+" kaarten en gaat "+n+" terug.";
+  } else if(c.t==="skip"){
+    overslaan=true;
+    tekst+=" Lekke band voor "+(doel.i===0?"jou":doel.naam)+"!";
+  } else if(c.t==="keer"){
+    G.richting*=-1;
+    tekst+=" De beurt draait om!";
+    const kop=G.spelers.filter(p=>p!==s).sort((a,b)=>b.plek-a.plek)[0];
+    if(kop.plek>s.plek){ rij(kop,-2); tekst+=" "+(kop.i===0?"Jij gaat":kop.naam+" gaat")+" 2 terug."; }
+  } else if(c.t==="kleur") tekst+=" TURBO!";
+  if(c.k==="zwart") tekst+=" Kleur: "+kleur+".";
+
+  if(s.plek>=FINISH || !s.hand.length){
+    zeg(tekst);
+    einde(s, s.plek>=FINISH);
+    return;
+  }
+  if(overslaan) doel.sla++;
+  if(s.i!==0 && s.hand.length===1){ s.uno=true; tekst+=" "+s.naam+" roept UNO!"; }
+  zeg(tekst);
+
+  if(s.i===0 && s.hand.length===1 && !s.uno){
+    G.fase="uno";
+    zeg(tekst+" Snel, druk op UNO!");
+    teken_alles();
+    straks(()=>{
+      pak(s,2);
+      zeg("Oei, UNO vergeten! Je pakt 2 kaarten.");
+      naarVolgende(1600);
+    }, 3000);
+    return;
+  }
+  naarVolgende(1500);
+}
+
+function naarVolgende(ms){
+  G.fase="bezig";
+  teken_alles();
+  straks(()=>{ G.beurt=volgende(G.beurt); beginBeurt(); }, ms);
+}
+
+function einde(w, opFinish){
+  G.klaar=true; G.fase="klaar";
+  w.plek=FINISH;
+  teken_alles();
+  straks(()=>{
+    $("eindTitel").textContent = w.i===0 ? "🏆 Jij wint!" : "🏁 "+w.naam+" wint!";
+    $("eindTekst").textContent = (opFinish ? (w.i===0?"Jij bent als eerste over de finish." : w.naam+" was als eerste over de finish.")
+                                           : (w.i===0?"Al je kaarten zijn op. Knap gedaan!" : w.naam+" heeft geen kaarten meer."))
+                                 + (w.i===0 ? "" : " Volgende keer lukt het jou!");
+    const rang=G.spelers.slice().sort((a,b)=>(b===w)-(a===w) || b.plek-a.plek);
+    $("uitslag").innerHTML=rang.map((s,i)=>["🥇","🥈","🥉","🎈"][i]+' <span class="stip" style="background:'+AUTOKLEUR[s.i]+'"></span>'+s.naam+" · vakje "+s.plek).join("<br>");
+    $("einde").classList.remove("weg");
+  }, 1800);
+}
+
+/* ---------- knoppen ---------- */
+function tikKaart(c){
+  if(!G || G.klaar || (G.fase!=="mens" && G.fase!=="gepakt")) return;
+  if(G.fase==="gepakt" && c!==G.gepakt){ zeg("Speel de nieuwe kaart, of druk op Pas."); return; }
+  if(!magSpelen(c)){ zeg("Die past niet. Zoek "+G.kleur+" of hetzelfde teken."); return; }
+  const s=G.spelers[0];
+  if(c.k==="zwart"){
+    G.keuze={c, terug:G.fase};
+    G.fase="kleur";
+    $("kleurScherm").classList.remove("weg");
+    return;
+  }
+  speel(s, c, c.k);
+}
+function kiesKleur(k){
+  if(!G || G.fase!=="kleur") return;
+  $("kleurScherm").classList.add("weg");
+  speel(G.spelers[0], G.keuze.c, k);
+}
+function tikStapel(){
+  if(!G || G.fase!=="mens") return;
+  const c=pak(G.spelers[0],1);
+  if(magSpelen(c)){
+    G.fase="gepakt"; G.gepakt=c;
+    zeg("Die past! Tik erop om te spelen, of druk op Pas.");
+    teken_alles();
+  } else {
+    zeg("Die past niet. De volgende is aan de beurt.");
+    naarVolgende(1100);
+  }
+}
+function tikPas(){
+  if(!G || G.fase!=="gepakt") return;
+  zeg("Je past.");
+  naarVolgende(600);
+}
+function tikUno(){
+  if(!G || G.klaar) return;
+  const s=G.spelers[0];
+  if(s.uno || s.hand.length>2) return;
+  s.uno=true;
+  zeg("📣 UNO!");
+  if(G.fase==="uno") naarVolgende(1000);
+  else teken_alles();
+}
+
+/* ---------- kaarten tekenen (eigen tekeningen) ---------- */
+const ICOON = {
+  skip:'<svg viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="6"><circle cx="20" cy="20" r="15"/><path d="M10 30 30 10"/></svg>',
+  keer:'<svg viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14h26l-8-9M34 26H8l8 9"/></svg>',
+  kleur:'<svg viewBox="0 0 40 40"><path fill="#ff2e4d" d="M20 20V2A18 18 0 0 1 38 20z"/><path fill="#29b6f6" d="M20 20h18A18 18 0 0 1 20 38z"/><path fill="#2fd061" d="M20 20v18A18 18 0 0 1 2 20z"/><path fill="#ffd60a" d="M20 20H2A18 18 0 0 1 20 2z"/><circle cx="20" cy="20" r="18" fill="none" stroke="#fff" stroke-width="2"/></svg>'
+};
+const SOORT = {"+2":"+2","+4":"+4",skip:"sla over",keer:"keer om",kleur:"kleurkeuze"};
+
+function maakKaart(c, tag){
+  const el=document.createElement(tag||"div");
+  el.className="kaart "+c.k;
+  el.setAttribute("aria-label",(c.k==="zwart"?"":c.k+" ")+(SOORT[c.t]||c.t));
+  el.innerHTML='<span class="vorm">'+VORM[c.k]+'</span>'+(ICOON[c.t]||'<span class="groot">'+c.t+'</span>')+'<span class="rij">🚗 '+stappen(c)+'</span>';
+  return el;
+}
+
+function teken_alles(){
+  const ik=G.spelers[0];
+  $("stand").innerHTML=G.spelers.map(s=>'<div class="speler'+(s.i===G.beurt?" beurt":"")+'"><b><span class="stip" style="background:'+AUTOKLEUR[s.i]+'"></span>'+s.naam+'</b>🃏 '+s.hand.length+(s.sla?" 💥":"")+(s.uno&&s.hand.length===1?" UNO":"")+'<br>🏁 '+s.plek+"/"+FINISH+'</div>').join("");
+
+  const boven=$("boven"); boven.innerHTML=""; boven.appendChild(maakKaart(bovenKaart()));
+  $("kleurStip").style.background=HEX[G.kleur];
+  $("kleurStip").textContent=VORM[G.kleur];
+  $("kleurNaam").textContent=G.kleur+(G.richting===1?" ➡️":" ⬅️");
+
+  const volg=k=>(k.k==="zwart"?4:KLEUREN.indexOf(k.k))*100+("0123456789".indexOf(k.t)+1||20+k.t.length);
+  const hand=$("hand"); hand.innerHTML="";
+  const aanZet = G.fase==="mens"||G.fase==="gepakt";
+  for(const c of ik.hand.slice().sort((a,b)=>volg(a)-volg(b))){
+    const el=maakKaart(c,"button");
+    if(aanZet) el.className+= (magSpelen(c) && (G.fase==="mens"||c===G.gepakt)) ? " kan" : " kanniet";
+    el.onclick=()=>tikKaart(c);
+    hand.appendChild(el);
+  }
+  $("stapel").disabled = G.fase!=="mens";
+  $("stapel").classList.toggle("hint", G.fase==="mens" && !ik.hand.some(magSpelen));
+  $("pasKnop").disabled = G.fase!=="gepakt";
+  const unoKan = !G.klaar && !ik.uno && ik.hand.length<=2 && (G.fase==="uno" || (aanZet && ik.hand.length===2));
+  $("unoKnop").disabled = !unoKan;
+  $("unoKnop").classList.toggle("knipper", unoKan);
+}
+
+/* ---------- het circuit ---------- */
+const doek=$("doek");
+const ctx=doek.getContext("2d");
+
+/* punt op het circuit, t van 0 tot 1 (0 = start en finish) */
+function punt(t, W, H, baan){
+  const a = Math.PI/2 + t*Math.PI*2;
+  const c=Math.cos(a), s=Math.sin(a);
+  const m=baan*0.85;
+  const rx=Math.max(10, W/2-m), ry=Math.max(10, H/2-m);
+  const x=Math.sign(c)*Math.pow(Math.abs(c),0.7)*rx;
+  let y=Math.sign(s)*Math.pow(Math.abs(s),0.7)*ry;
+  if(s<0) y*= 1-0.3*Math.pow(Math.abs(s),6);   // deuk bovenaan: een echte bocht
+  return [W/2+x, H/2+y];
+}
+
+function lijn(W,H,baan,dikte,kleur,streep){
+  ctx.beginPath();
+  for(let i=0;i<=160;i++){ const [x,y]=punt(i/160,W,H,baan); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+  ctx.closePath();
+  ctx.lineWidth=dikte; ctx.strokeStyle=kleur; ctx.setLineDash(streep||[]); ctx.stroke(); ctx.setLineDash([]);
+}
+
+function auto(x,y,hoek,maat,kleur,label){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(hoek); ctx.scale(maat/20,maat/20);
+  ctx.fillStyle="#111";
+  for(const [wx,wy] of [[-11,-10],[5,-10],[-11,6],[5,6]]) ctx.fillRect(wx,wy,7,4);
+  ctx.fillStyle=kleur; ctx.strokeStyle="#fff"; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(-13,-7); ctx.lineTo(7,-7); ctx.quadraticCurveTo(16,0,7,7); ctx.lineTo(-13,7); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle="#bfe9ff"; ctx.fillRect(0,-4.5,4,9);
+  ctx.fillStyle="#fff"; ctx.fillRect(-13,-8,3,16);
+  ctx.restore();
+  if(label){
+    ctx.font="bold "+Math.max(10,maat*0.55)+"px system-ui,sans-serif"; ctx.textAlign="center"; ctx.textBaseline="bottom";
+    ctx.lineWidth=3; ctx.strokeStyle="#000a"; ctx.strokeText(label,x,y-maat*0.6); ctx.fillStyle="#ffd166"; ctx.fillText(label,x,y-maat*0.6);
+  }
+}
+
+function tekenBaan(){
+  requestAnimationFrame(tekenBaan);
+  const W=doek.clientWidth, H=doek.clientHeight;
+  if(W<20||H<20) return;
+  const r=window.devicePixelRatio||1;
+  if(doek.width!==Math.round(W*r) || doek.height!==Math.round(H*r)){ doek.width=Math.round(W*r); doek.height=Math.round(H*r); }
+  ctx.setTransform(r,0,0,r,0,0);
+  ctx.clearRect(0,0,W,H);
+  const baan=Math.max(24, Math.min(W,H)*0.2);
+
+  lijn(W,H,baan,baan+8,"#fff");
+  lijn(W,H,baan,baan+8,"#d90429",[10,10]);
+  lijn(W,H,baan,baan,"#555b66");
+  lijn(W,H,baan,1.5,"#ffffffaa",[7,9]);
+
+  // vakjes
+  ctx.strokeStyle="#ffffff35"; ctx.lineWidth=1;
+  for(let i=1;i<FINISH;i++){
+    const [x,y]=punt(i/FINISH,W,H,baan), [x2,y2]=punt(i/FINISH+0.002,W,H,baan);
+    const h=Math.atan2(y2-y,x2-x)+Math.PI/2, d=baan/2;
+    ctx.beginPath(); ctx.moveTo(x-Math.cos(h)*d,y-Math.sin(h)*d); ctx.lineTo(x+Math.cos(h)*d,y+Math.sin(h)*d); ctx.stroke();
+  }
+  // geblokte finishlijn
+  const [fx,fy]=punt(0,W,H,baan), blok=baan/6;
+  for(let i=0;i<6;i++) for(let j=0;j<2;j++){
+    ctx.fillStyle=(i+j)%2?"#000":"#fff";
+    ctx.fillRect(fx-blok+j*blok, fy-baan/2+i*blok, blok, blok);
+  }
+  // midden
+  const groot=Math.max(11, Math.min(W*0.055, H*0.09));
+  ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.font="900 italic "+groot+"px system-ui,sans-serif";
+  ctx.fillText("UNO RACE", W/2, H/2);
+  ctx.font=groot*0.6+"px system-ui,sans-serif";
+  ctx.fillText("🌳  🏁 start / finish  🌳", W/2, H/2+groot);
+
+  if(!G) return;
+  const maat=Math.min(baan*0.42, 30);
+  // jouw auto als laatste, zodat die bovenop ligt
+  for(const s of G.spelers.slice().reverse()){
+    s.toon += (s.plek - s.toon)*0.07;
+    const t=s.toon/FINISH*0.985;   // net voor de streep stoppen, zo zie je start en finish
+    const [x,y]=punt(t,W,H,baan), [x2,y2]=punt(t+0.003,W,H,baan);
+    const h=Math.atan2(y2-y,x2-x), opzij=(s.i-1.5)*baan*0.23;
+    auto(x-Math.sin(h)*opzij, y+Math.cos(h)*opzij, h, maat, AUTOKLEUR[s.i], s.i===0?"JIJ":"");
+  }
+}
+
+for(const k of KLEUREN){
+  const b=document.createElement("button");
+  b.className=k; b.textContent=VORM[k]+" "+k;
+  b.onclick=()=>kiesKleur(k);
+  $("keuzes").appendChild(b);
+}
+$("startKnop").onclick=nieuwSpel;
+$("opnieuwKnop").onclick=nieuwSpel;
+$("stapel").onclick=tikStapel;
+$("pasKnop").onclick=tikPas;
+$("unoKnop").onclick=tikUno;
+requestAnimationFrame(tekenBaan);
+</script>
+</body>
+</html>

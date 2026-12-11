@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Silke - Doolhofbordspel met personages van Harry Potter</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; }
+body { background: #1c1636; color: #fdf6e3; font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; min-height: 100vh; min-height: 100dvh; }
+a { color: #ffd86b; }
+h1 { margin: 4px 0; font-size: clamp(22px, 5.5vw, 36px); color: #ffd86b; line-height: 1.15; }
+button { font: inherit; font-weight: bold; border: 0; border-radius: 12px; padding: 10px 16px; min-height: 44px; background: #ffd86b; color: #2b1d0e; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .4; cursor: default; }
+button.tweede { background: #4a3f7a; color: #fff; }
+.scherm { max-width: 620px; margin: 0 auto; padding: 12px; text-align: center; }
+.kaart { background: #2c2452; border-radius: 16px; padding: 12px 14px; margin: 10px 0; }
+.uitleg { text-align: left; margin: 0; padding-left: 22px; line-height: 1.45; }
+.kiezers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.kiezer { background: #4a3f7a; color: #fff; padding: 6px 2px; border: 3px solid transparent; font-size: clamp(12px, 3.4vw, 16px); }
+.kiezer svg { width: 100%; max-width: 76px; display: block; margin: 0 auto; }
+.kiezer[aria-pressed="true"] { background: #6a58b0; border-color: #ffd86b; }
+.kiezer span { display: block; }
+.rij { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+.keuze { background: #4a3f7a; color: #fff; border: 3px solid transparent; }
+.keuze[aria-pressed="true"] { border-color: #ffd86b; background: #6a58b0; }
+.groot { font-size: 24px; padding: 12px 44px; }
+.klein { font-size: 13px; opacity: .8; }
+
+#spel { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px; }
+#bord { display: block; width: min(100vw - 8px, 100vh - 270px); width: min(100vw - 8px, 100dvh - 270px); min-width: min(100vw - 8px, 340px); aspect-ratio: 1; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+#paneel { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 6px; }
+#bericht { background: #fdf6e3; color: #2b1d0e; border-radius: 12px; padding: 7px 10px; font-weight: bold; text-align: center; min-height: 52px; display: flex; align-items: center; justify-content: center; }
+#bediening { display: flex; gap: 8px; align-items: center; justify-content: center; }
+#extra { width: 76px; height: 76px; padding: 0; background: none; border: 3px solid #ffd86b; border-radius: 10px; overflow: hidden; flex: none; }
+#extra:disabled { opacity: .6; }
+#extra svg { width: 100%; height: 100%; display: block; }
+.knoppen { display: flex; flex-direction: column; gap: 4px; }
+.knoppen button { min-height: 36px; padding: 5px 10px; font-size: 14px; }
+#doel { background: #2c2452; border-radius: 12px; padding: 4px 8px; text-align: center; min-width: 108px; font-size: 13px; }
+#doel svg { width: 46px; height: 46px; display: block; margin: 0 auto; }
+#spelers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.speler { background: #2c2452; border-radius: 10px; padding: 3px; text-align: center; font-size: 12px; border: 3px solid transparent; }
+.speler.nu { border-color: #ffd86b; background: #4a3f7a; }
+.speler svg { width: 30px; height: 30px; display: block; margin: 0 auto; }
+#onder { display: flex; justify-content: space-between; align-items: center; font-size: 12px; gap: 8px; }
+#onder button { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+@media (orientation: landscape) and (min-width: 560px) {
+  #spel { flex-direction: row; justify-content: center; align-items: center; min-height: 100vh; min-height: 100dvh; }
+  #bord { width: min(100vh - 8px, 100vw - 300px); width: min(100dvh - 8px, 100vw - 300px); min-width: 0; }
+  #paneel { width: 280px; flex: none; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  #paneel { gap: 3px; font-size: 13px; }
+  #bericht { min-height: 40px; padding: 4px; }
+  #extra { width: 60px; height: 60px; }
+  #doel svg { width: 32px; height: 32px; }
+  .speler svg { width: 22px; height: 22px; }
+}
+
+.tegel, .pion { transition: transform .45s ease-in-out; }
+.pion.loopt { transition: transform .16s linear; }
+.pijl { cursor: pointer; outline: none; }
+.pijl polygon { fill: #ffd86b; stroke: #2b1d0e; stroke-width: 3; }
+.pijl:focus-visible polygon { stroke: #fff; stroke-width: 6; }
+.pijl.uit { cursor: default; }
+.pijl.uit polygon { fill: #5b5378; }
+.vak { cursor: pointer; fill: transparent; }
+.gloed { fill: none; stroke: #ff3df0; stroke-width: 7; pointer-events: none; animation: puls 1s ease-in-out infinite alternate; }
+.stip { fill: #1fae55; stroke: #fff; stroke-width: 3; pointer-events: none; animation: puls 1s ease-in-out infinite alternate; }
+@keyframes puls { from { opacity: .45; } to { opacity: 1; } }
+#einde { position: fixed; inset: 0; background: rgba(15, 10, 35, .88); display: flex; align-items: center; justify-content: center; padding: 14px; overflow: auto; }
+#einde .kaart { width: 100%; max-width: 380px; text-align: center; margin: auto; }
+#einde svg { width: 130px; height: 130px; }
+.ster { position: fixed; top: -30px; font-size: 24px; color: #ffd86b; animation: val 3.5s linear infinite; pointer-events: none; }
+@keyframes val { to { transform: translateY(110vh) rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ster, .gloed, .stip { animation: none; } }
+</style>
+</head>
+<body>
+
+<main id="start" class="scherm">
+  <p style="text-align:left;margin:0"><a href="../">&larr; Alle spellen</a></p>
+  <h1>Silke's Doolhofbordspel</h1>
+  <div>met personages van Harry Potter</div>
+  <div class="klein">Fanproject, niet officieel</div>
+  <section class="kaart">
+    <ol class="uitleg">
+      <li><b>Draai</b> de losse tegel zoals jij wilt.</li>
+      <li><b>Schuif</b> hem in het doolhof: tik op een gele pijl.</li>
+      <li><b>Loop</b> met je pion: tik op een vakje met een groene stip.</li>
+      <li>Verzamel je magische voorwerpen. Het voorwerp dat je zoekt, heeft een <b>roze rand</b>.</li>
+      <li>Heb je alles? Loop terug naar je <b>startplek</b>. Wie daar het eerst is, wint!</li>
+    </ol>
+  </section>
+  <section class="kaart">
+    <b>Wie speelt er zelf? Tik om te kiezen (1 tot 4).</b>
+    <div id="kiezers" class="kiezers" style="margin-top:8px"></div>
+  </section>
+  <section class="kaart">
+    <b>Hoeveel voorwerpen per speler?</b>
+    <div class="rij" id="aantal">
+      <button class="keuze" data-w="2">2 (kort)</button>
+      <button class="keuze" data-w="4">4 (gewoon)</button>
+      <button class="keuze" data-w="6">6 (lang)</button>
+    </div>
+    <div style="margin-top:10px"><b>Hoe slim is de computer?</b></div>
+    <div class="rij" id="niveau">
+      <button class="keuze" data-w="makkelijk">Makkelijk</button>
+      <button class="keuze" data-w="slim">Slim</button>
+    </div>
+  </section>
+  <button id="startknop" class="groot">Start</button>
+</main>
+
+<main id="spel" hidden>
+  <svg id="bord" viewBox="0 0 840 840" aria-label="Het doolhof"></svg>
+  <div id="paneel">
+    <div id="bericht" role="status" aria-live="polite"></div>
+    <div id="bediening">
+      <div class="knoppen">
+        <button id="links" aria-label="Draai de tegel naar links">&#8634; Draai</button>
+        <button id="rechts" aria-label="Draai de tegel naar rechts">Draai &#8635;</button>
+      </div>
+      <button id="extra" aria-label="Losse tegel, tik om te draaien"></button>
+      <div id="doel"></div>
+    </div>
+    <button id="blijf" class="tweede" hidden>Ik blijf hier staan</button>
+    <div id="spelers"></div>
+    <div id="onder">
+      <a href="../">&larr; Alle spellen</a>
+      <span>Fanproject, niet officieel</span>
+      <button id="stop" class="tweede">Menu</button>
+    </div>
+  </div>
+</main>
+
+<div id="einde" hidden>
+  <div class="kaart">
+    <div id="winnaar"></div>
+    <div class="rij">
+      <button id="opnieuw" class="groot">Opnieuw</button>
+      <button id="menu" class="tweede">Andere spelers</button>
+    </div>
+    <p class="klein">Fanproject, niet officieel</p>
+  </div>
+</div>
+
+<script id="regels">
+// Spelregels, los van het scherm.
+const N = 1, O = 2, Z = 4, W = 8;
+const RICHTING = [[N, -1, 0, Z], [O, 0, 1, W], [Z, 1, 0, N], [W, 0, -1, O]];
+const STARTS = [[0, 0], [0, 6], [6, 6], [6, 0]];
+const PIJLEN = [];
+for (const i of [1, 3, 5]) for (const d of [1, -1]) {
+  PIJLEN.push({ as: 'rij', i, d });
+  PIJLEN.push({ as: 'kolom', i, d });
+}
+
+function draai(m, keer = 1) {
+  for (let k = 0; k < ((keer % 4) + 4) % 4; k++) m = ((m << 1) | (m >> 3)) & 15;
+  return m;
+}
+function schud(a, rnd = Math.random) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function nieuwSpel(mensen, perSpeler, niveau, rnd = Math.random) {
+  const grid = Array.from({ length: 7 }, () => Array(7).fill(null));
+  const tegels = [];
+  const maak = (open, schat, vast) => {
+    const t = { id: tegels.length, open, schat, vast };
+    tegels.push(t);
+    return t;
+  };
+  const schatten = schud([...Array(24).keys()], rnd);
+  let s = 0;
+  // 16 vaste tegels
+  const T = dicht => 15 & ~dicht;
+  const vastOpen = [
+    [O | Z, T(N), T(N), Z | W],
+    [T(W), T(W), T(N), T(O)],
+    [T(W), T(Z), T(O), T(O)],
+    [N | O, T(Z), T(Z), W | N]
+  ];
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) {
+    const hoek = (r === 0 || r === 3) && (k === 0 || k === 3);
+    grid[r * 2][k * 2] = maak(vastOpen[r][k], hoek ? null : schatten[s++], true);
+  }
+  // 34 losse tegels: 12 recht, 16 bocht, 6 T-stuk
+  const los = [];
+  for (let i = 0; i < 12; i++) los.push([N | Z, false]);
+  for (let i = 0; i < 16; i++) los.push([N | O, i < 6]);
+  for (let i = 0; i < 6; i++) los.push([N | O | W, true]);
+  const stapel = schud(los.map(([open, heeft]) =>
+    maak(draai(open, Math.floor(rnd() * 4)), heeft ? schatten[s++] : null, false)), rnd);
+  for (let r = 0; r < 7; r++) for (let k = 0; k < 7; k++) if (!grid[r][k]) grid[r][k] = stapel.pop();
+  const kaarten = schud([...Array(24).keys()], rnd);
+  const spelers = STARTS.map(([r, k], i) => ({
+    nr: i, mens: mensen[i], r, k, start: [r, k],
+    kaarten: kaarten.slice(i * perSpeler, (i + 1) * perSpeler), gevonden: []
+  }));
+  const eerste = Math.max(0, mensen.indexOf(true));
+  return { grid, tegels, extra: stapel.pop(), spelers, beurt: eerste, vorige: null, niveau, winnaar: null };
+}
+
+function verboden(spel, p) {
+  const v = spel.vorige;
+  return !!v && v.as === p.as && v.i === p.i && v.d === -p.d;
+}
+
+// Verschuif een rij of kolom. Pionnen op de uitgeschoven tegel komen aan de andere kant terug.
+function schuif(spel, p) {
+  const cel = n => p.as === 'rij' ? [p.i, n] : [n, p.i];
+  const lijn = [0, 1, 2, 3, 4, 5, 6].map(n => { const [r, k] = cel(n); return spel.grid[r][k]; });
+  const eruit = p.d === 1 ? lijn.pop() : lijn.shift();
+  if (p.d === 1) lijn.unshift(spel.extra); else lijn.push(spel.extra);
+  lijn.forEach((t, n) => { const [r, k] = cel(n); spel.grid[r][k] = t; });
+  spel.extra = eruit;
+  for (const s of spel.spelers) {
+    if (p.as === 'rij' && s.r === p.i) s.k = (s.k + p.d + 7) % 7;
+    if (p.as === 'kolom' && s.k === p.i) s.r = (s.r + p.d + 7) % 7;
+  }
+  spel.vorige = { as: p.as, i: p.i, d: p.d };
+}
+
+// Alle vakjes die te voet bereikbaar zijn, met het vakje waar je vandaan komt.
+function bereik(grid, r, k) {
+  const van = new Map([[r * 7 + k, -1]]);
+  const rij = [r * 7 + k];
+  for (let q = 0; q < rij.length; q++) {
+    const c = rij[q], cr = Math.floor(c / 7), ck = c % 7;
+    for (const [bit, dr, dk, terug] of RICHTING) {
+      const nr = cr + dr, nk = ck + dk, n = nr * 7 + nk;
+      if (nr < 0 || nr > 6 || nk < 0 || nk > 6 || van.has(n)) continue;
+      if (grid[cr][ck].open & bit && grid[nr][nk].open & terug) { van.set(n, c); rij.push(n); }
+    }
+  }
+  return van;
+}
+function pad(van, doel) {
+  const p = [];
+  for (let c = doel; c !== -1; c = van.get(c)) p.unshift(c);
+  return p;
+}
+
+// Waar moet deze speler heen? Geeft null als het voorwerp op de losse tegel ligt.
+function doelCel(spel, s) {
+  if (!s.kaarten.length) return s.start[0] * 7 + s.start[1];
+  for (let r = 0; r < 7; r++) for (let k = 0; k < 7; k++)
+    if (spel.grid[r][k].schat === s.kaarten[0]) return r * 7 + k;
+  return null;
+}
+
+// Na het lopen: voorwerp oprapen of winnen.
+function aankomst(spel) {
+  const s = spel.spelers[spel.beurt];
+  let gevonden = null;
+  const t = spel.grid[s.r][s.k];
+  if (s.kaarten.length && t.schat === s.kaarten[0]) {
+    gevonden = s.kaarten.shift();
+    s.gevonden.push(gevonden);
+    t.schat = null;
+  }
+  if (!s.kaarten.length && s.r === s.start[0] && s.k === s.start[1]) spel.winnaar = s.nr;
+  return gevonden;
+}
+
+function computerZet(spel, rnd = Math.random) {
+  const zetten = [];
+  const ik = spel.beurt;
+  for (const p of PIJLEN) {
+    if (verboden(spel, p)) continue;
+    const gezien = new Set();
+    for (let rot = 0; rot < 4; rot++) {
+      const open = draai(spel.extra.open, rot);
+      if (gezien.has(open)) continue;
+      gezien.add(open);
+      const proef = {
+        grid: spel.grid.map(r => r.slice()),
+        extra: Object.assign({}, spel.extra, { open }),
+        spelers: spel.spelers.map(s => Object.assign({}, s)),
+        vorige: spel.vorige
+      };
+      schuif(proef, p);
+      const s = proef.spelers[ik];
+      const van = bereik(proef.grid, s.r, s.k);
+      const doel = doelCel(proef, s);
+      let beste = s.r * 7 + s.k, score = -100;
+      for (const c of van.keys()) {
+        const w = doel === null
+          ? -20 + van.size / 10 + rnd()
+          : c === doel ? 1000 : -(Math.abs(Math.floor(c / 7) - Math.floor(doel / 7)) + Math.abs(c % 7 - doel % 7)) + van.size / 100 + rnd() * .5;
+        if (w > score) { score = w; beste = c; }
+      }
+      zetten.push({ p, rot, cel: beste, score });
+    }
+  }
+  schud(zetten, rnd);
+  // Een makkelijke computer kijkt soms maar naar een paar mogelijkheden.
+  const keuze = spel.niveau === 'makkelijk' && rnd() < .8 ? zetten.slice(0, 2) : zetten;
+  return keuze.reduce((a, b) => b.score > a.score ? b : a);
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+
+const FIGUREN = [
+  { naam: 'Harry', kleur: '#d62f3a' },
+  { naam: 'Hermelien', kleur: '#2f7fe0' },
+  { naam: 'Ron', kleur: '#f08a12' },
+  { naam: 'Draco', kleur: '#1f9d55' }
+];
+
+// Eigen eenvoudige tekeningen, vlak van -30 tot 30.
+function gezicht(i) {
+  const huid = ['#f6cfa8', '#e9b98d', '#f8d3b0', '#fbe3cf'][i];
+  const ogen = '<circle cx="-7" cy="0" r="2.4" fill="#222"/><circle cx="7" cy="0" r="2.4" fill="#222"/>';
+  const mond = '<path d="M-7 9 Q0 15 7 9" fill="none" stroke="#7a2e22" stroke-width="2" stroke-linecap="round"/>';
+  const kop = `<ellipse cx="0" cy="2" rx="17" ry="19" fill="${huid}"/>`;
+  let in_ = '';
+  if (i === 0) in_ = kop + '<path d="M-19 0 Q-23 -23 -4 -21 L0 -26 L4 -21 L13 -25 L13 -19 Q23 -15 19 0 Q15 -11 8 -9 L4 -14 L0 -8 L-7 -13 L-10 -7 Q-17 -9 -19 0Z" fill="#17120f"/>' + ogen +
+    '<g fill="none" stroke="#222" stroke-width="1.8"><circle cx="-7" cy="0" r="6"/><circle cx="7" cy="0" r="6"/><path d="M-1 0 H1"/></g><path d="M5 -13 l-3 4 h3 l-2 4" fill="none" stroke="#b3342b" stroke-width="1.5"/>' + mond;
+  if (i === 1) in_ = '<g fill="#7a4a22"><circle cx="-17" cy="-5" r="11"/><circle cx="17" cy="-5" r="11"/><circle cx="-19" cy="11" r="10"/><circle cx="19" cy="11" r="10"/><circle cx="-9" cy="-17" r="10"/><circle cx="9" cy="-17" r="10"/><circle cx="0" cy="-19" r="9"/></g>' + kop +
+    '<path d="M-17 -3 Q-15 -19 2 -18 Q16 -17 17 -3 Q9 -13 2 -13 Q-6 -6 -17 -3Z" fill="#7a4a22"/>' + ogen + mond;
+  if (i === 2) in_ = kop + '<path d="M-19 4 Q-23 -22 0 -22 Q23 -22 19 4 L15 -6 L11 -9 L7 -6 L2 -11 L-3 -6 L-9 -11 L-14 -5Z" fill="#d8561b"/>' + ogen + mond +
+    '<g fill="#c4774a"><circle cx="-11" cy="6" r="1.2"/><circle cx="-8" cy="8" r="1.2"/><circle cx="11" cy="6" r="1.2"/><circle cx="8" cy="8" r="1.2"/></g>';
+  if (i === 3) in_ = kop + '<path d="M-18 -1 Q-21 -22 2 -22 Q20 -21 18 -1 Q15 -13 4 -12 Q-8 -11 -18 -1Z" fill="#f1e3a0"/><path d="M-10 -17 Q2 -20 13 -14" fill="none" stroke="#c9b768" stroke-width="1.5"/>' + ogen +
+    '<path d="M-11 -6 L-4 -5 M11 -8 L4 -5" stroke="#8a7a3a" stroke-width="1.8"/><path d="M-5 11 Q2 12 8 8" fill="none" stroke="#7a2e22" stroke-width="2" stroke-linecap="round"/>';
+  return `<circle r="29" fill="${FIGUREN[i].kleur}" stroke="#fff" stroke-width="2.5"/>${in_}`;
+}
+
+// 24 magische voorwerpen, vlak van -20 tot 20.
+const L = 'stroke-linecap="round" stroke-linejoin="round"';
+const VOORWERPEN = [
+  ['de toverstaf', `<path d="M-15 15 L9 -9" stroke="#6b4020" stroke-width="5" ${L}/><path d="M12 -19 l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f5b301"/>`],
+  ['de tovenaarshoed', '<path d="M-18 13 Q0 5 18 13 Q0 21 -18 13Z M-11 11 L2 -18 L5 -8 L11 11 Q0 15 -11 11Z" fill="#6b4a2b"/><path d="M-8 5 Q1 8 9 5" stroke="#f5b301" stroke-width="3" fill="none"/>'],
+  ['de uil', '<path d="M-12 -17 L-5 -11 H5 L12 -17 L13 4 Q12 18 0 18 Q-12 18 -13 4Z" fill="#8a6a48"/><circle cx="-5" cy="-5" r="5.5" fill="#fff"/><circle cx="5" cy="-5" r="5.5" fill="#fff"/><circle cx="-5" cy="-5" r="2.5" fill="#222"/><circle cx="5" cy="-5" r="2.5" fill="#222"/><path d="M-3 1 H3 L0 6Z" fill="#f5a301"/>'],
+  ['de toverdrank', '<path d="M-4 -17 H4 V-6 Q16 0 14 10 Q11 19 0 19 Q-11 19 -14 10 Q-16 0 -4 -6Z" fill="#dff1ff" stroke="#44607a" stroke-width="2"/><path d="M-12 4 H12 Q15 17 0 17 Q-15 17 -12 4Z" fill="#b43fd0"/><rect x="-5" y="-20" width="10" height="5" fill="#8a5a2a"/>'],
+  ['de toverketel', '<path d="M-14 -4 H14 Q20 17 0 17 Q-20 17 -14 -4Z" fill="#333"/><rect x="-17" y="-8" width="34" height="6" rx="3" fill="#555"/><circle cx="-5" cy="-13" r="4" fill="#4fcf5a"/><circle cx="5" cy="-15" r="3" fill="#4fcf5a"/><path d="M-9 16 l-3 4 M9 16 l3 4" stroke="#333" stroke-width="4"/>'],
+  ['het spreukenboek', '<rect x="-13" y="-17" width="26" height="34" rx="3" fill="#8b1e3f"/><rect x="-9" y="12" width="22" height="4" fill="#fff4d6"/><path d="M0 -11 l2 6 6 1-5 4 1 6-4-3-4 3 1-6-5-4 6-1z" fill="#f5c518"/>'],
+  ['de gevleugelde bal', '<path d="M-6 -1 Q-14 -14 -20 -9 Q-17 -6 -19 -3 Q-14 -1 -6 3Z M6 -1 Q14 -14 20 -9 Q17 -6 19 -3 Q14 -1 6 3Z" fill="#cfd8e6" stroke="#66748c"/><circle r="8" cy="2" fill="#f5b301" stroke="#9a6a00" stroke-width="2"/>'],
+  ['de bezem', `<path d="M17 -17 L-3 3" stroke="#6b4020" stroke-width="4" ${L}/><path d="M-6 -1 L1 6 L-8 19 L-19 8Z" fill="#d6a23c"/><path d="M-6 -1 L1 6" stroke="#6b4020" stroke-width="4"/>`],
+  ['de gouden sleutel', `<g stroke="#c8900a" stroke-width="5" fill="none" ${L}><circle cx="-9" cy="0" r="7"/><path d="M-2 0 H17 M10 0 V8 M16 0 V7"/></g>`],
+  ['de kristallen bol', '<circle cy="-3" r="14" fill="#9fd8f5" stroke="#3a6d92" stroke-width="2"/><circle cx="-5" cy="-8" r="4" fill="#fff"/><path d="M-13 18 L-8 9 H8 L13 18Z" fill="#6b4020"/>'],
+  ['de uilenbrief', '<rect x="-17" y="-11" width="34" height="23" rx="2" fill="#fbe9bd" stroke="#8a6a30" stroke-width="2"/><path d="M-17 -11 L0 3 L17 -11" fill="none" stroke="#8a6a30" stroke-width="2"/><circle cy="3" r="4" fill="#c0272d"/>'],
+  ['de kikker', '<ellipse cy="5" rx="16" ry="11" fill="#3fa83f"/><circle cx="-8" cy="-7" r="6" fill="#3fa83f"/><circle cx="8" cy="-7" r="6" fill="#3fa83f"/><circle cx="-8" cy="-7" r="2.5" fill="#111"/><circle cx="8" cy="-7" r="2.5" fill="#111"/><path d="M-8 6 Q0 12 8 6" fill="none" stroke="#14521a" stroke-width="2"/>'],
+  ['de kat', '<path d="M-14 -17 L-6 -9 H6 L14 -17 L15 5 Q12 17 0 17 Q-12 17 -15 5Z" fill="#e08a2e"/><circle cx="-6" cy="-1" r="2.5" fill="#222"/><circle cx="6" cy="-1" r="2.5" fill="#222"/><path d="M-3 6 H3 L0 9Z" fill="#a33"/><path d="M-6 8 L-19 6 M-6 10 L-18 13 M6 8 L19 6 M6 10 L18 13" stroke="#5a3a10"/>'],
+  ['de rat', '<path d="M-18 8 Q-10 -12 8 -4 L19 6 Q8 14 -8 13Z" fill="#8d8d99"/><circle cx="5" cy="-6" r="5" fill="#c99"/><circle cx="11" cy="3" r="2" fill="#111"/><path d="M-15 10 Q-22 18 -6 18 H8" fill="none" stroke="#c97b8a" stroke-width="2.5"/>'],
+  ['de toverbeker', '<path d="M-12 -16 H12 Q12 3 0 4 Q-12 3 -12 -16Z M-3 3 H3 V12 L10 18 H-10 L-3 12Z" fill="#e0a400"/><path d="M-12 -12 Q-21 -11 -10 -1 M12 -12 Q21 -11 10 -1" fill="none" stroke="#e0a400" stroke-width="3"/><circle cy="-7" r="3" fill="#3aa0e8"/>'],
+  ['de kroon', '<path d="M-17 13 L-18 -11 L-8 -1 L0 -16 L8 -1 L18 -11 L17 13Z" fill="#f5b301" stroke="#9a6a00" stroke-width="2"/><circle cy="6" r="3.5" fill="#c0272d"/>'],
+  ['de toverring', '<circle cy="5" r="11" fill="none" stroke="#c8900a" stroke-width="5"/><path d="M-8 -9 L0 -19 L8 -9 L0 -2Z" fill="#19b6c9" stroke="#0a6370" stroke-width="1.5"/>'],
+  ['de zandloper', '<path d="M-11 -15 H11 Q11 -5 2 0 Q11 5 11 15 H-11 Q-11 5 -2 0 Q-11 -5 -11 -15Z" fill="#dff1ff" stroke="#44607a" stroke-width="2"/><path d="M-7 -9 H7 L0 -2Z M-9 14 Q0 1 9 14Z" fill="#e0a400"/><path d="M-15 -17 H15 M-15 17 H15" stroke="#6b4020" stroke-width="4"/>'],
+  ['de zwevende kaars', '<rect x="-6" y="-4" width="12" height="22" rx="2" fill="#fff1c9" stroke="#a08850" stroke-width="1.5"/><path d="M0 -20 Q9 -9 0 -5 Q-9 -9 0 -20Z" fill="#ff8a1f"/><circle cy="-9" r="2.5" fill="#ffe14d"/>'],
+  ['de ganzenveer', `<path d="M16 -18 Q-8 -17 -10 8 Q11 8 16 -18Z" fill="#eef2fa" stroke="#5a6c92" stroke-width="2"/><path d="M13 -14 L-16 18" stroke="#5a6c92" stroke-width="2.5" ${L}/>`],
+  ['de spin', '<g stroke="#222" stroke-width="2.5" fill="none"><path d="M0 2 L-13 -10 L-18 -2 M0 4 L-17 4 L-19 12 M0 6 L-11 13 L-11 19 M0 2 L13 -10 L18 -2 M0 4 L17 4 L19 12 M0 6 L11 13 L11 19"/></g><circle cy="6" r="9" fill="#222"/><circle cy="-5" r="6" fill="#222"/><circle cx="-2.5" cy="-6" r="1.5" fill="#fff"/><circle cx="2.5" cy="-6" r="1.5" fill="#fff"/>'],
+  ['het drakenei', '<path d="M0 -19 C12 -19 17 2 15 8 C12 22 -12 22 -15 8 C-17 2 -12 -19 0 -19Z" fill="#2f8f7a"/><path d="M-9 -4 q4 5 8 0 q4 5 8 0 M-12 7 q4 5 8 0 q4 5 8 0 q4 5 8 0" fill="none" stroke="#bff0d8" stroke-width="2"/>'],
+  ['de paddenstoel', '<path d="M-5 2 H5 L7 18 H-7Z" fill="#f4ead2" stroke="#a08850"/><path d="M-18 3 Q-16 -18 0 -18 Q16 -18 18 3Z" fill="#d6272f"/><circle cx="-7" cy="-6" r="3.5" fill="#fff"/><circle cx="6" cy="-11" r="3" fill="#fff"/><circle cx="10" cy="-2" r="2.5" fill="#fff"/>'],
+  ['de maansteen', '<path d="M6 -18 A18 18 0 1 0 18 8 A15 15 0 0 1 6 -18Z" fill="#8f7bea" stroke="#43329a" stroke-width="2"/><path d="M10 -9 l2 4 4 1-4 2-2 4-1-4-4-2 4-1z" fill="#f5b301"/>']
+];
+const icoon = n => `<svg viewBox="-22 -22 44 44"><circle r="21" fill="#fff"/>${VOORWERPEN[n][1]}</svg>`;
+const portret = i => `<svg viewBox="-32 -32 64 64" aria-hidden="true">${gezicht(i)}</svg>`;
+
+const instelling = { mensen: [true, false, false, false], aantal: '4', niveau: 'makkelijk' };
+let spel = null, fase = 'uit', ronde = 0;
+let tegelEl = [], pionEl = [], laagTegel, laagMerk, laagPion;
+
+function straks(ms, f) {
+  const r = ronde;
+  setTimeout(() => { if (r === ronde) f(); }, ms);
+}
+function el(naam, attr, ouder) {
+  const e = document.createElementNS(NS, naam);
+  for (const k in attr) e.setAttribute(k, attr[k]);
+  if (ouder) ouder.appendChild(e);
+  return e;
+}
+
+// Een tegel van 100 bij 100.
+function tegelSvg(t) {
+  let s = `<rect width="100" height="100" rx="7" fill="${t.vast ? '#4a2f55' : '#5b6478'}"/><g fill="#f1ddac">`;
+  s += '<rect x="30" y="30" width="40" height="40"/>';
+  if (t.open & N) s += '<rect x="30" y="0" width="40" height="31"/>';
+  if (t.open & O) s += '<rect x="69" y="30" width="31" height="40"/>';
+  if (t.open & Z) s += '<rect x="30" y="69" width="40" height="31"/>';
+  if (t.open & W) s += '<rect x="0" y="30" width="31" height="40"/>';
+  s += '</g><rect x="1" y="1" width="98" height="98" rx="7" fill="none" stroke="#1c1636" stroke-width="2"/>';
+  if (t.schat !== null) s += `<g transform="translate(50 50)"><circle r="23" fill="#fff" stroke="#b99a55" stroke-width="2"/>${VOORWERPEN[t.schat][1]}</g>`;
+  return s;
+}
+const plek = (r, k) => `translate(${70 + k * 100}px, ${70 + r * 100}px)`;
+
+function bouwBord() {
+  const bord = $('bord');
+  bord.innerHTML = '';
+  el('rect', { width: 840, height: 840, rx: 18, fill: '#2c2452' }, bord);
+  laagTegel = el('g', {}, bord);
+  STARTS.forEach(([r, k], i) => {
+    el('circle', { cx: 120 + k * 100, cy: 120 + r * 100, r: 30, fill: 'none', stroke: FIGUREN[i].kleur, 'stroke-width': 9 }, bord);
+  });
+  laagMerk = el('g', {}, bord);
+  laagPion = el('g', { style: 'pointer-events:none' }, bord);
+  const vakken = el('g', {}, bord);
+  for (let r = 0; r < 7; r++) for (let k = 0; k < 7; k++) {
+    const v = el('rect', { x: 70 + k * 100, y: 70 + r * 100, width: 100, height: 100, class: 'vak' }, vakken);
+    v.addEventListener('click', () => kiesVak(r, k));
+  }
+  for (const p of PIJLEN) {
+    // Midden van de pijl en de kant waar hij naar wijst.
+    const m = 120 + p.i * 100, kant = p.d === 1 ? 35 : 805;
+    const x = p.as === 'rij' ? kant : m, y = p.as === 'rij' ? m : kant;
+    const hoek = p.as === 'rij' ? (p.d === 1 ? 0 : 180) : (p.d === 1 ? 90 : 270);
+    const g = el('g', { class: 'pijl', role: 'button', tabindex: 0, 'aria-label': `Schuif ${p.as} ${p.i + 1} van ${p.as === 'rij' ? (p.d === 1 ? 'links' : 'rechts') : (p.d === 1 ? 'boven' : 'onder')}` }, bord);
+    el('rect', { x: x - (p.as === 'rij' ? 35 : 55), y: y - (p.as === 'rij' ? 55 : 35), width: p.as === 'rij' ? 70 : 110, height: p.as === 'rij' ? 110 : 70, fill: 'transparent' }, g);
+    el('polygon', { points: '-22,-34 26,0 -22,34', transform: `translate(${x} ${y}) rotate(${hoek})` }, g);
+    p.el = g;
+    g.onclick = () => kiesPijl(p);
+    g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kiesPijl(p); } };
+  }
+  tegelEl = spel.tegels.map(t => {
+    const g = el('g', { class: 'tegel' }, laagTegel);
+    g.innerHTML = tegelSvg(t);
+    return g;
+  });
+  pionEl = spel.spelers.map((s, i) => {
+    const g = el('g', { class: 'pion' }, laagPion);
+    g.innerHTML = gezicht(i);
+    return g;
+  });
+}
+
+function zetTegels() {
+  tegelEl[spel.extra.id].style.display = 'none';
+  for (let r = 0; r < 7; r++) for (let k = 0; k < 7; k++) {
+    const g = tegelEl[spel.grid[r][k].id];
+    g.style.display = '';
+    g.style.transform = plek(r, k);
+  }
+}
+function zetPionnen() {
+  spel.spelers.forEach((s, i) => {
+    const samen = spel.spelers.filter(o => o.r === s.r && o.k === s.k);
+    let x = 120 + s.k * 100, y = 120 + s.r * 100, maat = 1;
+    if (samen.length > 1) {
+      x += [-22, 22, 22, -22][i]; y += [-22, -22, 22, 22][i]; maat = .75;
+    }
+    pionEl[i].style.transform = `translate(${x}px, ${y}px) scale(${maat})`;
+  });
+  // De speler aan de beurt ligt bovenop.
+  const boven = pionEl[spel.beurt];
+  if (laagPion.lastChild !== boven) laagPion.appendChild(boven);
+}
+
+function toon() {
+  const s = spel.spelers[spel.beurt];
+  const mag = fase === 'schuif' && s.mens;
+  for (const p of PIJLEN) {
+    const uit = verboden(spel, p);
+    p.el.classList.toggle('uit', uit || !mag);
+    p.el.style.opacity = uit ? .35 : 1;
+    p.el.setAttribute('tabindex', mag && !uit ? 0 : -1);
+  }
+  for (const id of ['links', 'rechts', 'extra']) $(id).disabled = !mag;
+  $('extra').innerHTML = `<svg viewBox="0 0 100 100">${tegelSvg(spel.extra)}</svg>`;
+  $('blijf').hidden = !(fase === 'loop' && s.mens);
+
+  const n = s.kaarten[0];
+  $('doel').innerHTML = s.kaarten.length
+    ? `${s.mens ? 'Zoek' : FIGUREN[s.nr].naam + ' zoekt'}:${icoon(n)}<b>${VOORWERPEN[n][0]}</b>`
+    : `Terug naar:<svg viewBox="-32 -32 64 64">${gezicht(s.nr)}</svg><b>de startplek</b>`;
+
+  $('spelers').innerHTML = spel.spelers.map((o, i) =>
+    `<div class="speler${i === spel.beurt ? ' nu' : ''}">${portret(i)}<b>${FIGUREN[i].naam}</b><br>${o.mens ? 'zelf' : 'computer'}<br>${'&#9733;'.repeat(o.gevonden.length)}${'&#9734;'.repeat(o.kaarten.length)}</div>`).join('');
+
+  laagMerk.innerHTML = '';
+  const doel = doelCel(spel, s);
+  if (doel !== null && fase !== 'bezig')
+    el('rect', { x: 74 + (doel % 7) * 100, y: 74 + Math.floor(doel / 7) * 100, width: 92, height: 92, rx: 10, class: 'gloed' }, laagMerk);
+  $('extra').style.boxShadow = doel === null ? '0 0 0 4px #ff3df0' : 'none';
+  if (fase === 'loop' && s.mens) {
+    for (const c of bereik(spel.grid, s.r, s.k).keys()) {
+      if (c === s.r * 7 + s.k) continue;
+      el('circle', { cx: 120 + (c % 7) * 100, cy: 120 + Math.floor(c / 7) * 100, r: 13, class: 'stip' }, laagMerk);
+    }
+  }
+}
+const zeg = t => { $('bericht').textContent = t; };
+
+function beginBeurt(vooraf = '') {
+  const s = spel.spelers[spel.beurt], naam = FIGUREN[s.nr].naam;
+  fase = 'schuif';
+  zetPionnen();
+  toon();
+  if (s.mens) zeg(`${vooraf}${naam}, jij bent! Draai de losse tegel en tik op een gele pijl.`);
+  else {
+    zeg(`${vooraf}${naam} (computer) denkt na...`);
+    straks(vooraf ? 1500 : 800, computerBeurt);
+  }
+}
+
+function computerBeurt() {
+  const z = computerZet(spel);
+  spel.extra.open = draai(spel.extra.open, z.rot);
+  tegelEl[spel.extra.id].innerHTML = tegelSvg(spel.extra);
+  toon();
+  straks(500, () => doeSchuif(z.p, () => straks(300, () => loopNaar(z.cel))));
+}
+
+function draaiExtra(keer) {
+  if (fase !== 'schuif' || !spel.spelers[spel.beurt].mens) return;
+  spel.extra.open = draai(spel.extra.open, keer);
+  tegelEl[spel.extra.id].innerHTML = tegelSvg(spel.extra);
+  toon();
+}
+function kiesPijl(p) {
+  if (fase !== 'schuif' || !spel.spelers[spel.beurt].mens) return;
+  if (verboden(spel, p)) { zeg('Die pijl mag nu niet: je zou de vorige zet terugschuiven. Kies een andere.'); return; }
+  doeSchuif(p, () => {
+    fase = 'loop';
+    toon();
+    zeg(`${FIGUREN[spel.beurt].naam}, loop nu! Tik op een groene stip, of blijf staan.`);
+  });
+}
+function doeSchuif(p, daarna) {
+  fase = 'bezig';
+  const nieuw = tegelEl[spel.extra.id];
+  const buiten = n => p.as === 'rij' ? plek(p.i, n) : plek(n, p.i);
+  nieuw.style.transition = 'none';
+  nieuw.style.display = '';
+  nieuw.style.transform = buiten(p.d === 1 ? -1 : 7);
+  nieuw.getBoundingClientRect();
+  nieuw.style.transition = '';
+  schuif(spel, p);
+  const weg = tegelEl[spel.extra.id];
+  for (let r = 0; r < 7; r++) for (let k = 0; k < 7; k++) tegelEl[spel.grid[r][k].id].style.transform = plek(r, k);
+  weg.style.transform = buiten(p.d === 1 ? 7 : -1);
+  zetPionnen();
+  toon();
+  straks(500, () => { zetTegels(); daarna(); });
+}
+
+function kiesVak(r, k) {
+  if (!spel || !spel.spelers[spel.beurt].mens) return;
+  if (fase === 'schuif') { zeg('Schuif eerst de losse tegel in: tik op een gele pijl.'); return; }
+  if (fase !== 'loop') return;
+  const s = spel.spelers[spel.beurt];
+  if (!bereik(spel.grid, s.r, s.k).has(r * 7 + k)) { zeg('Daar kun je niet komen. Kies een vakje met een groene stip.'); return; }
+  loopNaar(r * 7 + k);
+}
+function loopNaar(cel) {
+  fase = 'bezig';
+  toon();
+  const s = spel.spelers[spel.beurt];
+  const route = pad(bereik(spel.grid, s.r, s.k), cel).slice(1);
+  const pion = pionEl[spel.beurt];
+  pion.classList.add('loopt');
+  const stap = () => {
+    if (!route.length) { pion.classList.remove('loopt'); klaar(); return; }
+    const c = route.shift();
+    s.r = Math.floor(c / 7); s.k = c % 7;
+    zetPionnen();
+    straks(170, stap);
+  };
+  stap();
+}
+function klaar() {
+  const nr = spel.beurt, naam = FIGUREN[nr].naam;
+  const gevonden = aankomst(spel);
+  let nieuws = '';
+  if (gevonden !== null) {
+    const s = spel.spelers[nr];
+    tegelEl[spel.grid[s.r][s.k].id].innerHTML = tegelSvg(spel.grid[s.r][s.k]);
+    nieuws = `Hoera, ${naam} vond ${VOORWERPEN[gevonden][0]}! `;
+  }
+  if (spel.winnaar !== null) { einde(); return; }
+  spel.beurt = (nr + 1) % 4;
+  beginBeurt(nieuws);
+}
+
+function einde() {
+  fase = 'uit';
+  toon();
+  const i = spel.winnaar, naam = FIGUREN[i].naam;
+  zeg(`${naam} heeft gewonnen!`);
+  $('winnaar').innerHTML = `${portret(i)}<h1>${naam} wint!</h1><p>${spel.spelers[i].mens ? 'Knap gedaan, wat een tovertalent!' : 'De computer was deze keer sneller. Probeer het nog eens!'}</p>`;
+  for (let n = 0; n < 18; n++) {
+    const ster = document.createElement('div');
+    ster.className = 'ster';
+    ster.textContent = '★';
+    ster.style.left = (n * 5.5) + 'vw';
+    ster.style.animationDelay = (n * 7 % 18) / 6 + 's';
+    $('einde').appendChild(ster);
+  }
+  $('einde').hidden = false;
+  $('opnieuw').focus();
+}
+
+function sluitEinde() {
+  $('einde').hidden = true;
+  document.querySelectorAll('.ster').forEach(e => e.remove());
+}
+function start() {
+  ronde++;
+  sluitEinde();
+  spel = nieuwSpel(instelling.mensen, Number(instelling.aantal), instelling.niveau);
+  $('start').hidden = true;
+  $('spel').hidden = false;
+  bouwBord();
+  zetTegels();
+  window.scrollTo(0, 0);
+  beginBeurt();
+}
+function menu() {
+  ronde++;
+  fase = 'uit';
+  spel = null;
+  sluitEinde();
+  $('spel').hidden = true;
+  $('start').hidden = false;
+}
+
+function toonStart() {
+  [...$('kiezers').children].forEach((b, i) => {
+    b.setAttribute('aria-pressed', instelling.mensen[i]);
+    b.querySelector('.wie').textContent = instelling.mensen[i] ? 'zelf' : 'computer';
+  });
+  for (const id of ['aantal', 'niveau'])
+    for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.w === instelling[id]);
+  $('startknop').disabled = !instelling.mensen.some(Boolean);
+  $('startknop').textContent = $('startknop').disabled ? 'Kies eerst een speler' : 'Start';
+}
+FIGUREN.forEach((f, i) => {
+  const b = document.createElement('button');
+  b.className = 'kiezer';
+  b.innerHTML = `${portret(i)}<span><b>${f.naam}</b></span><span class="wie"></span>`;
+  b.onclick = () => { instelling.mensen[i] = !instelling.mensen[i]; toonStart(); };
+  $('kiezers').appendChild(b);
+});
+for (const id of ['aantal', 'niveau'])
+  for (const b of $(id).children) b.onclick = () => { instelling[id] = b.dataset.w; toonStart(); };
+toonStart();
+
+$('startknop').onclick = start;
+$('opnieuw').onclick = start;
+$('menu').onclick = menu;
+$('stop').onclick = () => { if (confirm('Stoppen met dit spel?')) menu(); };
+$('links').onclick = () => draaiExtra(-1);
+$('rechts').onclick = () => draaiExtra(1);
+$('extra').onclick = () => draaiExtra(1);
+$('blijf').onclick = () => { const s = spel.spelers[spel.beurt]; if (fase === 'loop' && s.mens) loopNaar(s.r * 7 + s.k); };
+document.addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r' && spel) draaiExtra(1); });
+</script>
+</body>
+</html>

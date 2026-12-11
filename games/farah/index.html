@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Ludo videospel van Farah</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", system-ui, sans-serif;
+    background: linear-gradient(160deg, #7fd3ff, #c9a7ff 55%, #ffb3d1);
+    background-attachment: fixed;
+    color: #2b2250;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none; user-select: none;
+    touch-action: manipulation;
+  }
+  button { font-family: inherit; cursor: pointer; color: inherit; touch-action: manipulation; }
+  button:focus-visible, a:focus-visible { outline: 4px solid #2b2250; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  header { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; }
+  header a { color: #2b2250; font-size: 14px; background: #ffffffb0; padding: 5px 10px; border-radius: 20px; text-decoration: none; white-space: nowrap; }
+  .tools { display: flex; gap: 6px; }
+  .tools button { border: 0; background: #ffffffb0; border-radius: 20px; padding: 5px 11px; font-size: 14px; }
+
+  .kaart {
+    background: #fff; border-radius: 24px; box-shadow: 0 10px 30px #3a1d6e44;
+    padding: 20px; text-align: center; max-width: 460px; width: calc(100% - 24px);
+  }
+  #startscherm { margin: auto; }
+  h1 { font-size: clamp(28px, 8vw, 40px); line-height: 1.1; color: #7a2fd0; }
+  .uitleg { text-align: left; margin: 14px auto; font-size: 16px; line-height: 1.45; list-style: none; }
+  .uitleg li { margin: 5px 0; padding-left: 30px; position: relative; }
+  .uitleg li span { position: absolute; left: 0; }
+  .keuze { display: flex; justify-content: center; gap: 8px; margin: 8px 0 6px; }
+  .keuze button { width: 56px; height: 56px; font-size: 24px; font-weight: bold; border-radius: 16px; border: 3px solid #d8ccf0; background: #f6f2ff; }
+  .keuze button[aria-pressed="true"] { background: #ffd93b; border-color: #e0a800; transform: scale(1.08); }
+  #wieIsWie { font-size: 14px; min-height: 40px; margin-bottom: 8px; }
+  .groot {
+    border: 0; border-radius: 40px; padding: 13px 38px; font-size: 24px; font-weight: bold;
+    background: #2fbf5b; color: #fff; box-shadow: 0 6px 0 #1d873d;
+  }
+  .groot:active { transform: translateY(4px); box-shadow: 0 2px 0 #1d873d; }
+
+  #spel { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding-bottom: 10px; }
+  #bordvak { position: relative; width: min(97vw, calc(100vh - 235px)); min-width: 280px; max-width: 760px; aspect-ratio: 1; }
+  @supports (height: 100dvh) { #bordvak { width: min(97vw, calc(100dvh - 235px)); } }
+  #bord { width: 100%; height: 100%; display: block; filter: drop-shadow(0 8px 16px #3a1d6e55); touch-action: manipulation; }
+  #paneel { display: flex; align-items: center; gap: 14px; width: min(97vw, 520px); background: #fff; border-radius: 22px; padding: 10px 14px; border: 6px solid #e23b3b; transition: border-color .3s; }
+  #tekst { flex: 1; text-align: left; }
+  #wie { font-size: 20px; font-weight: bold; }
+  #bericht { font-size: 15px; min-height: 2.6em; line-height: 1.3; }
+  #score { display: flex; gap: 10px; font-size: 13px; margin-top: 3px; flex-wrap: wrap; }
+  #score span { display: inline-flex; align-items: center; gap: 4px; }
+  #score i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+  #dobbel {
+    flex: none; width: 84px; height: 84px; border-radius: 18px; background: #fff; border: 4px solid #2b2250;
+    display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 8px; box-shadow: 0 6px 0 #2b2250;
+  }
+  #dobbel i { width: 14px; height: 14px; border-radius: 50%; background: #2b2250; place-self: center; visibility: hidden; }
+  #dobbel i.aan { visibility: visible; }
+  #dobbel.klaar { animation: wenk 1s ease-in-out infinite; background: #fff6b8; }
+  #dobbel:disabled { cursor: default; color: inherit; }
+  #dobbel.rolt { animation: rol .18s linear infinite; }
+  #dobbel.zes { animation: plof .5s ease-out; background: #ffd93b; }
+  @keyframes wenk { 50% { transform: scale(1.1) rotate(-4deg); } }
+  @keyframes rol { 25% { transform: rotate(18deg) translateY(-6px); } 75% { transform: rotate(-18deg) translateY(4px); } }
+  @keyframes plof { 40% { transform: scale(1.35) rotate(12deg); } }
+
+  @media (orientation: landscape) and (min-width: 560px) {
+    #spel { flex-direction: row; justify-content: center; align-items: center; gap: 16px; }
+    #bordvak { width: min(calc(100vh - 54px), calc(100vw - 290px)); }
+    #paneel { width: 250px; flex-direction: column; text-align: center; }
+    #tekst { text-align: center; }
+    #score { justify-content: center; }
+  }
+  @supports (height: 100dvh) {
+    @media (orientation: landscape) and (min-width: 560px) { #bordvak { width: min(calc(100dvh - 54px), calc(100vw - 290px)); } }
+  }
+
+  .pion { transition: transform .16s ease-in-out; }
+  .pion .lijf { transform-box: fill-box; transform-origin: 50% 100%; }
+  .pion .ring { display: none; }
+  .pion.kan .ring { display: inline; animation: knipper .8s ease-in-out infinite; }
+  .pion.kan .lijf { animation: wip .6s ease-in-out infinite; }
+  .pion.spring .lijf { animation: sprong .16s ease-out; }
+  .pion.geraakt { transition: transform .6s cubic-bezier(.5,-0.6,.5,1.4); }
+  .pion.geraakt .lijf { animation: tol .6s linear; }
+  .pion.binnen .lijf { animation: wip .5s ease-in-out 4; }
+  @keyframes wip { 50% { transform: translateY(-.16px); } }
+  @keyframes sprong { 50% { transform: translateY(-.4px) scale(1.15); } }
+  @keyframes tol { to { transform: rotate(720deg); } }
+  @keyframes knipper { 50% { opacity: .25; } }
+  .doel { fill: #ffffffcc; stroke: #2b2250; stroke-width: .08; stroke-dasharray: .2 .12; animation: knipper .8s ease-in-out infinite; }
+
+  #zweef { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); pointer-events: none; font-size: clamp(30px, 9vw, 56px); font-weight: bold; color: #fff; text-shadow: 0 0 6px #2b2250, 0 3px 0 #2b2250, 0 0 14px #2b2250; white-space: nowrap; opacity: 0; }
+  #zweef.toon { animation: zweef 1.1s ease-out; }
+  @keyframes zweef { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -110%) scale(1); } }
+
+  #winscherm { position: fixed; inset: 0; background: #2b2250aa; display: flex; align-items: center; justify-content: center; z-index: 5; }
+  #winscherm .beker { font-size: 80px; animation: wenk 1s ease-in-out infinite; }
+  #winscherm p { margin: 10px 0 18px; font-size: 17px; }
+  .snipper { position: fixed; top: -20px; width: 10px; height: 16px; z-index: 6; pointer-events: none; animation: val linear forwards; }
+  @keyframes val { to { transform: translateY(110vh) rotate(900deg); } }
+</style>
+</head>
+<body>
+<header>
+  <a href="../">← Alle spellen</a>
+  <div class="tools">
+    <button id="geluidKnop" type="button">🔊 Geluid</button>
+    <button id="stopKnop" type="button" hidden>🏠 Opnieuw</button>
+  </div>
+</header>
+
+<section id="startscherm" class="kaart">
+  <h1>🎲 Ludo videospel</h1>
+  <p>van Farah</p>
+  <ul class="uitleg">
+    <li><span>🎲</span>Tik op de dobbelsteen om te gooien.</li>
+    <li><span>6️⃣</span>Met een <b>6</b> mag een pion naar buiten, en je mag nog eens gooien.</li>
+    <li><span>👆</span>Tik op een wippende pion om hem te verzetten.</li>
+    <li><span>💥</span>Land je op een andere kleur? Die pion moet terug naar huis!</li>
+    <li><span>⭐</span>Op een ster of een startvakje ben je veilig.</li>
+    <li><span>🏁</span>Gooi precies genoeg om in het midden te komen.</li>
+    <li><span>🏆</span>Wie eerst 4 pionnen binnen heeft, wint.</li>
+  </ul>
+  <p><b>Hoeveel mensen spelen mee?</b></p>
+  <div class="keuze" id="keuze">
+    <button type="button" data-n="1" aria-pressed="true">1</button>
+    <button type="button" data-n="2" aria-pressed="false">2</button>
+    <button type="button" data-n="3" aria-pressed="false">3</button>
+    <button type="button" data-n="4" aria-pressed="false">4</button>
+  </div>
+  <p id="wieIsWie"></p>
+  <button type="button" class="groot" id="startKnop">▶ Start</button>
+</section>
+
+<main id="spel" hidden>
+  <div id="bordvak">
+    <svg id="bord" viewBox="0 0 15 15" role="img" aria-label="Ludo bord"></svg>
+    <div id="zweef"></div>
+  </div>
+  <div id="paneel">
+    <button type="button" id="dobbel" aria-label="Gooi de dobbelsteen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></button>
+    <div id="tekst">
+      <div id="wie"></div>
+      <div id="bericht" aria-live="polite"></div>
+      <div id="score"></div>
+    </div>
+  </div>
+</main>
+
+<div id="winscherm" hidden>
+  <div class="kaart">
+    <div class="beker">🏆</div>
+    <h1 id="winTitel"></h1>
+    <p id="winTekst"></p>
+    <button type="button" class="groot" id="opnieuwKnop">🔁 Opnieuw</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------- Vaste gegevens ---------- */
+const KLEUREN = [
+  { naam: "Rood",  vol: "#e23b3b", licht: "#ffb9b9", donker: "#8f1616" },
+  { naam: "Groen", vol: "#24a853", licht: "#b5ecc6", donker: "#0f5f2b" },
+  { naam: "Geel",  vol: "#f5b800", licht: "#ffe9a0", donker: "#8a6500" },
+  { naam: "Blauw", vol: "#2f7de0", licht: "#bcd8fb", donker: "#15467f" }
+];
+const BAAN = [
+  [1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0],
+  [8,1],[8,2],[8,3],[8,4],[8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7],[14,8],
+  [13,8],[12,8],[11,8],[10,8],[9,8],[8,9],[8,10],[8,11],[8,12],[8,13],[8,14],[7,14],[6,14],
+  [6,13],[6,12],[6,11],[6,10],[6,9],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8],[0,7],[0,6]
+];
+const THUISBAAN = [
+  [[1,7],[2,7],[3,7],[4,7],[5,7]],
+  [[7,1],[7,2],[7,3],[7,4],[7,5]],
+  [[13,7],[12,7],[11,7],[10,7],[9,7]],
+  [[7,13],[7,12],[7,11],[7,10],[7,9]]
+];
+const HUIS = [[0,0],[9,0],[9,9],[0,9]];
+const MIDDEN = [[6.55,7.5],[7.5,6.55],[8.45,7.5],[7.5,8.45]];
+const START = [0, 13, 26, 39];
+const VEILIG = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+const DOEL = 56;                 /* -1 = thuis, 0..50 = baan, 51..55 = thuisbaan, 56 = binnen */
+const MENSEN = { 1: [0], 2: [0, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3] };
+
+/* ---------- Spelregels (zonder scherm) ---------- */
+function vakVan(kleur, stap) { return stap >= 0 && stap <= 50 ? (START[kleur] + stap) % 52 : -1; }
+
+function doelStap(stap, worp) {
+  if (stap === -1) return worp === 6 ? 0 : null;
+  if (stap === DOEL || stap + worp > DOEL) return null;
+  return stap + worp;
+}
+
+function zetten(pionnen, kleur, worp) {
+  const lijst = [];
+  pionnen[kleur].forEach((stap, i) => {
+    const naar = doelStap(stap, worp);
+    if (naar !== null) lijst.push({ pion: i, van: stap, naar: naar });
+  });
+  return lijst;
+}
+
+function slachtoffers(pionnen, kleur, naar) {
+  const vak = vakVan(kleur, naar);
+  const uit = [];
+  if (vak < 0 || VEILIG.has(vak)) return uit;
+  pionnen.forEach((rij, k) => {
+    if (k === kleur) return;
+    rij.forEach((stap, i) => { if (vakVan(k, stap) === vak) uit.push({ kleur: k, pion: i }); });
+  });
+  return uit;
+}
+
+function gevaar(pionnen, kleur, stap) {
+  const vak = vakVan(kleur, stap);
+  if (vak < 0 || VEILIG.has(vak)) return false;
+  return pionnen.some((rij, k) => k !== kleur && rij.some(s => {
+    if (s < 0 || s > 50) return false;
+    const afstand = (vak - vakVan(k, s) + 52) % 52;
+    return afstand >= 1 && afstand <= 6 && s + afstand <= 50;
+  }));
+}
+
+function kiesComputer(pionnen, kleur, lijst) {
+  let beste = lijst[0], top = -Infinity;
+  for (const z of lijst) {
+    let p = z.naar - z.van + z.naar * 0.2 + Math.random() * 12;
+    if (z.naar === DOEL) p += 100;
+    if (z.van === -1) p += 55;
+    const raak = slachtoffers(pionnen, kleur, z.naar);
+    if (raak.length) p += 70 + raak.length * 10;
+    if (z.naar > 50 && z.van <= 50) p += 30;
+    if (VEILIG.has(vakVan(kleur, z.naar))) p += 18;
+    if (gevaar(pionnen, kleur, z.van)) p += 22;
+    if (!raak.length && gevaar(pionnen, kleur, z.naar)) p -= 28;
+    if (p > top) { top = p; beste = z; }
+  }
+  return beste;
+}
+
+/* ---------- Geluid ---------- */
+let audio = null, geluidAan = true;
+function maakAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!audio && AC) audio = new AC();
+    if (audio && audio.state === "suspended") audio.resume();
+  } catch (e) { audio = null; }
+}
+function toon(freq, duur, wacht, soort, hard, eind) {
+  if (!audio || !geluidAan) return;
+  const t = audio.currentTime + (wacht || 0);
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = soort || "triangle";
+  o.frequency.setValueAtTime(freq, t);
+  if (eind) o.frequency.exponentialRampToValueAtTime(eind, t + duur);
+  g.gain.setValueAtTime(hard || 0.15, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + duur);
+  o.connect(g); g.connect(audio.destination);
+  o.start(t); o.stop(t + duur + 0.02);
+}
+const GELUID = {
+  rol: () => { for (let i = 0; i < 7; i++) toon(180 + Math.random() * 300, 0.05, i * 0.08, "square", 0.06); },
+  hop: n => toon(420 + (n % 8) * 45, 0.09, 0, "sine", 0.18),
+  zes: () => [523, 659, 784, 1047].forEach((f, i) => toon(f, 0.15, i * 0.08)),
+  buiten: () => toon(300, 0.3, 0, "triangle", 0.2, 900),
+  slaan: () => { toon(700, 0.45, 0, "sawtooth", 0.14, 90); toon(120, 0.2, 0.4, "square", 0.12); },
+  binnen: () => [784, 988, 1175, 1568].forEach((f, i) => toon(f, 0.2, i * 0.1, "sine", 0.18)),
+  niks: () => { toon(300, 0.15, 0, "sine", 0.12); toon(220, 0.25, 0.15, "sine", 0.12); },
+  win: () => [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => toon(f, 0.25, i * 0.16, "triangle", 0.2))
+};
+
+/* ---------- Bord tekenen ---------- */
+const SVGNS = "http://www.w3.org/2000/svg";
+const el = id => document.getElementById(id);
+const bord = el("bord");
+let pionEls = [], doelLaag = null;
+
+function maak(soort, eig, ouder) {
+  const e = document.createElementNS(SVGNS, soort);
+  for (const k in eig) e.setAttribute(k, eig[k]);
+  (ouder || bord).appendChild(e);
+  return e;
+}
+function vierkant(x, y, w, h, kleur, extra) {
+  return maak("rect", Object.assign({ x: x, y: y, width: w, height: h, fill: kleur }, extra || {}));
+}
+function ster(cx, cy, r, kleur) {
+  const p = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, s = i % 2 ? r * 0.45 : r;
+    p.push((cx + s * Math.cos(a)) + "," + (cy + s * Math.sin(a)));
+  }
+  maak("polygon", { points: p.join(" "), fill: kleur });
+}
+function huisPlek(kleur, i) {
+  return [HUIS[kleur][0] + 2 + (i % 2) * 2, HUIS[kleur][1] + 2 + Math.floor(i / 2) * 2];
+}
+
+function tekenBord() {
+  while (bord.firstChild) bord.removeChild(bord.firstChild);
+  vierkant(0, 0, 15, 15, "#fffdf5", { rx: 0.3 });
+  const lijn = { stroke: "#8a80a8", "stroke-width": 0.04 };
+  BAAN.forEach((v, i) => {
+    const s = START.indexOf(i);
+    vierkant(v[0], v[1], 1, 1, s >= 0 ? KLEUREN[s].vol : "#fff", lijn);
+    if (VEILIG.has(i)) ster(v[0] + 0.5, v[1] + 0.5, 0.36, s >= 0 ? "#fff" : "#b3a8d4");
+  });
+  KLEUREN.forEach((c, k) => {
+    THUISBAAN[k].forEach(v => vierkant(v[0], v[1], 1, 1, c.vol, lijn));
+    const h = HUIS[k];
+    vierkant(h[0], h[1], 6, 6, c.vol, lijn);
+    vierkant(h[0] + 0.8, h[1] + 0.8, 4.4, 4.4, "#fff", { rx: 0.7 });
+    for (let i = 0; i < 4; i++) {
+      const p = huisPlek(k, i);
+      maak("circle", { cx: p[0], cy: p[1], r: 0.62, fill: c.licht, stroke: c.vol, "stroke-width": 0.1 });
+    }
+    const t = maak("text", { x: h[0] + 3, y: h[1] + 0.58, "text-anchor": "middle", "font-size": 0.52, "font-weight": "bold", fill: k === 2 ? "#4a3600" : "#fff" });
+    t.textContent = c.naam + (spel && spel.mens[k] ? " 🙂" : " 🤖");
+  });
+  const hoeken = ["6,6 6,9", "6,6 9,6", "9,6 9,9", "6,9 9,9"];
+  hoeken.forEach((h, k) => maak("polygon", { points: h + " 7.5,7.5", fill: KLEUREN[k].vol, stroke: "#fff", "stroke-width": 0.08 }));
+  ster(7.5, 7.5, 0.55, "#fff");
+
+  doelLaag = maak("g", {});
+  pionEls = KLEUREN.map((c, k) => [0, 1, 2, 3].map(() => {
+    const g = maak("g", { "class": "pion" });
+    const lijf = maak("g", { "class": "lijf" }, g);
+    maak("circle", { "class": "ring", cx: 0, cy: 0, r: 0.54, fill: "#ffffff99", stroke: "#2b2250", "stroke-width": 0.1 }, g);
+    g.insertBefore(g.lastChild, lijf);
+    maak("ellipse", { cx: 0, cy: 0.3, rx: 0.34, ry: 0.13, fill: c.donker }, lijf);
+    maak("path", { d: "M-0.32 0.3 Q-0.1 0.05 -0.13 -0.14 L0.13 -0.14 Q0.1 0.05 0.32 0.3 Z", fill: c.vol, stroke: c.donker, "stroke-width": 0.06 }, lijf);
+    maak("circle", { cx: 0, cy: -0.22, r: 0.2, fill: c.vol, stroke: c.donker, "stroke-width": 0.06 }, lijf);
+    maak("circle", { cx: -0.07, cy: -0.29, r: 0.055, fill: "#fff" }, lijf);
+    return g;
+  }));
+}
+
+function plek(kleur, i, stap) {
+  if (stap === -1) return huisPlek(kleur, i);
+  if (stap === DOEL) return [MIDDEN[kleur][0] + (kleur % 2 ? (i - 1.5) * 0.36 : 0), MIDDEN[kleur][1] + (kleur % 2 ? 0 : (i - 1.5) * 0.36)];
+  const v = stap <= 50 ? BAAN[vakVan(kleur, stap)] : THUISBAAN[kleur][stap - 51];
+  return [v[0] + 0.5, v[1] + 0.5];
+}
+
+/* Zet alle pionnen op hun plaats; pionnen op hetzelfde vakje schuiven naast elkaar. */
+function plaats() {
+  const groepen = {};
+  spel.pionnen.forEach((rij, k) => rij.forEach((stap, i) => {
+    const p = plek(k, i, stap);
+    const sleutel = stap === -1 || stap === DOEL ? "los" + k + i : p.join(",");
+    (groepen[sleutel] = groepen[sleutel] || []).push({ k: k, i: i, p: p, stap: stap });
+  }));
+  Object.values(groepen).forEach(g => g.forEach((pion, n) => {
+    let x = pion.p[0], y = pion.p[1], s = 1;
+    if (g.length > 1) {
+      const a = n / g.length * Math.PI * 2 - Math.PI * 0.75;
+      x += Math.cos(a) * 0.24; y += Math.sin(a) * 0.2; s = g.length > 4 ? 0.55 : 0.68;
+    }
+    if (pion.stap === -1) s = 1.35;
+    if (pion.stap === DOEL) s = 0.65;
+    pionEls[pion.k][pion.i].style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")";
+  }));
+}
+
+/* ---------- Spelverloop ---------- */
+let spel = null, aantalMensen = 1;
+const wachten = ms => new Promise(r => setTimeout(r, ms));
+const OGEN = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+
+function toonOgen(n) {
+  Array.from(el("dobbel").children).forEach((i, nr) => i.classList.toggle("aan", OGEN[n].includes(nr)));
+}
+function zeg(tekst) { el("bericht").textContent = tekst; }
+function zweef(tekst) {
+  const z = el("zweef");
+  z.textContent = tekst;
+  z.classList.remove("toon");
+  void z.offsetWidth;
+  z.classList.add("toon");
+}
+function naamVan(k) { return KLEUREN[k].naam; }
+
+function toonScore() {
+  el("score").innerHTML = spel.pionnen.map((rij, k) =>
+    "<span><i style='background:" + KLEUREN[k].vol + "'></i>" + rij.filter(s => s === DOEL).length + "/4</span>").join("");
+}
+
+function wisKeuze() {
+  pionEls.forEach(rij => rij.forEach(g => g.classList.remove("kan")));
+  while (doelLaag.firstChild) doelLaag.removeChild(doelLaag.firstChild);
+}
+
+function startSpel() {
+  maakAudio();
+  const mens = [0, 1, 2, 3].map(k => MENSEN[aantalMensen].includes(k));
+  spel = { pionnen: [0, 1, 2, 3].map(() => [-1, -1, -1, -1]), mens: mens, beurt: 0, fase: "bezig", worp: 0, keuzes: [] };
+  el("startscherm").hidden = true;
+  el("winscherm").hidden = true;
+  el("spel").hidden = false;
+  el("stopKnop").hidden = false;
+  tekenBord();
+  plaats();
+  toonScore();
+  toonOgen(6);
+  beginBeurt("Gooi een 6 om buiten te komen!");
+}
+
+function naarStart() {
+  spel = null;
+  el("spel").hidden = true;
+  el("winscherm").hidden = true;
+  el("stopKnop").hidden = true;
+  el("startscherm").hidden = false;
+  document.querySelectorAll(".snipper").forEach(s => s.remove());
+}
+
+function beginBeurt(tekst) {
+  const k = spel.beurt, mens = spel.mens[k];
+  spel.fase = "gooi";
+  el("paneel").style.borderColor = KLEUREN[k].vol;
+  el("wie").textContent = naamVan(k) + (mens ? " is aan de beurt" : " (computer)");
+  el("dobbel").disabled = !mens;
+  el("dobbel").classList.toggle("klaar", mens);
+  el("dobbel").classList.remove("zes");
+  zeg(tekst || (mens ? "Tik op de dobbelsteen!" : "De computer gaat gooien..."));
+  if (!mens) {
+    const s = spel;
+    setTimeout(() => { if (s === spel && s.fase === "gooi") gooi(); }, 650);
+  }
+}
+
+async function gooi() {
+  const s = spel;
+  if (!s || s.fase !== "gooi") return;
+  s.fase = "bezig";
+  const d = el("dobbel"), k = s.beurt;
+  d.disabled = true;
+  d.classList.remove("klaar", "zes");
+  d.classList.add("rolt");
+  GELUID.rol();
+  for (let i = 0; i < 7; i++) {
+    toonOgen(1 + Math.floor(Math.random() * 6));
+    await wachten(80);
+    if (s !== spel) { d.classList.remove("rolt"); return; }
+  }
+  const worp = 1 + Math.floor(Math.random() * 6);
+  s.worp = worp;
+  d.classList.remove("rolt");
+  toonOgen(worp);
+  if (worp === 6) { d.classList.add("zes"); GELUID.zes(); }
+
+  const lijst = zetten(s.pionnen, k, worp);
+  if (!lijst.length) {
+    GELUID.niks();
+    const thuis = s.pionnen[k].every(p => p === -1 || p === DOEL);
+    zeg(worp === 6 ? "Een 6, maar niets kan bewegen. Gooi nog eens!"
+      : thuis ? "Een " + worp + ". Je hebt een 6 nodig." : "Een " + worp + ". Geen pion kan bewegen.");
+    await wachten(1100);
+    if (s !== spel) return;
+    return einde();
+  }
+  const verschillend = new Set(lijst.map(z => z.van)).size;
+  if (!s.mens[k]) {
+    zeg("De computer gooit een " + worp + ".");
+    const keuze = kiesComputer(s.pionnen, k, lijst);
+    await wachten(500);
+    if (s !== spel) return;
+    return doeZet(keuze);
+  }
+  if (verschillend === 1) {
+    zeg("Een " + worp + "!");
+    await wachten(350);
+    if (s !== spel) return;
+    return doeZet(lijst[0]);
+  }
+  s.fase = "kies";
+  s.keuzes = lijst;
+  zeg("Een " + worp + "! Tik op een wippende pion.");
+  lijst.forEach(z => {
+    const g = pionEls[k][z.pion];
+    g.classList.add("kan");
+    bord.appendChild(g);
+    const p = plek(k, z.pion, z.naar);
+    maak("circle", { "class": "doel", cx: p[0], cy: p[1], r: 0.3 }, doelLaag);
+  });
+}
+
+async function doeZet(zet) {
+  const s = spel, k = s.beurt;
+  s.fase = "bezig";
+  s.keuzes = [];
+  wisKeuze();
+  const g = pionEls[k][zet.pion];
+  bord.appendChild(g);
+  let extra = null;
+
+  if (zet.van === -1) {
+    GELUID.buiten();
+    zweef("Naar buiten! 🚀");
+    s.pionnen[k][zet.pion] = 0;
+    plaats();
+    await wachten(350);
+    if (s !== spel) return;
+  } else {
+    for (let stap = zet.van + 1; stap <= zet.naar; stap++) {
+      s.pionnen[k][zet.pion] = stap;
+      g.classList.remove("spring");
+      void g.getBoundingClientRect();
+      g.classList.add("spring");
+      plaats();
+      GELUID.hop(stap - zet.van);
+      await wachten(180);
+      if (s !== spel) return;
+    }
+    g.classList.remove("spring");
+  }
+
+  const raak = slachtoffers(s.pionnen, k, zet.naar);
+  if (raak.length) {
+    GELUID.slaan();
+    zweef("BOEM! 💥");
+    raak.forEach(r => {
+      const e = pionEls[r.kleur][r.pion];
+      e.classList.add("geraakt");
+      s.pionnen[r.kleur][r.pion] = -1;
+    });
+    plaats();
+    extra = naamVan(raak[0].kleur) + " moet terug naar huis!";
+    zeg(extra);
+    await wachten(800);
+    if (s !== spel) return;
+    raak.forEach(r => pionEls[r.kleur][r.pion].classList.remove("geraakt"));
+  }
+
+  if (zet.naar === DOEL) {
+    GELUID.binnen();
+    zweef("Binnen! 🎉");
+    g.classList.add("binnen");
+    confetti(30);
+    toonScore();
+    if (s.pionnen[k].every(p => p === DOEL)) return win(k);
+    await wachten(700);
+    if (s !== spel) return;
+  }
+  einde();
+}
+
+function einde() {
+  if (spel.worp === 6) return beginBeurt(spel.mens[spel.beurt] ? "Een 6! Je mag nog eens gooien." : "De computer mag nog eens.");
+  spel.beurt = (spel.beurt + 1) % 4;
+  beginBeurt();
+}
+
+function win(k) {
+  spel.fase = "klaar";
+  el("dobbel").disabled = true;
+  el("winTitel").textContent = naamVan(k) + " wint!";
+  el("winTekst").textContent = spel.mens[k]
+    ? "Hoera! Super gespeeld, alle 4 pionnen zijn binnen!"
+    : "De computer was eerst binnen. Goed geprobeerd, nog een keertje?";
+  el("winscherm").hidden = false;
+  GELUID.win();
+  confetti(140);
+}
+
+function confetti(aantal) {
+  for (let i = 0; i < aantal; i++) {
+    const s = document.createElement("div");
+    s.className = "snipper";
+    s.style.left = Math.random() * 100 + "vw";
+    s.style.background = KLEUREN[i % 4].vol;
+    s.style.animationDuration = 1.5 + Math.random() * 2 + "s";
+    s.style.animationDelay = Math.random() * 0.6 + "s";
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 4300);
+  }
+}
+
+/* ---------- Bediening ---------- */
+/* Een tik kiest de dichtstbijzijnde pion (of zijn doelvakje): handig voor kleine vingers. */
+function kiesOpPunt(x, y) {
+  if (!spel || spel.fase !== "kies") return;
+  let beste = null, kort = 1.1;
+  for (const z of spel.keuzes) {
+    const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(pionEls[spel.beurt][z.pion].style.transform);
+    const hier = m ? [+m[1], +m[2]] : plek(spel.beurt, z.pion, z.van);
+    /* Een tik op een pion gaat voor op een tik op een doelvakje (kleine straf voor het doel). */
+    [hier, plek(spel.beurt, z.pion, z.naar)].forEach((p, isDoel) => {
+      const a = Math.hypot(p[0] - x, p[1] - y) + isDoel * 0.4;
+      if (a < kort) { kort = a; beste = z; }
+    });
+  }
+  if (beste) doeZet(beste);
+}
+
+bord.addEventListener("click", ev => {
+  const m = bord.getScreenCTM();
+  if (!m) return;
+  const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+  kiesOpPunt(p.x, p.y);
+});
+
+function toonWieIsWie() {
+  el("wieIsWie").textContent = "Mensen: " + MENSEN[aantalMensen].map(naamVan).join(", ") +
+    (aantalMensen < 4 ? ". De computer speelt de rest." : ".");
+}
+el("keuze").addEventListener("click", ev => {
+  const knop = ev.target.closest("button");
+  if (!knop) return;
+  aantalMensen = +knop.dataset.n;
+  Array.from(el("keuze").children).forEach(b => b.setAttribute("aria-pressed", String(b === knop)));
+  maakAudio();
+  GELUID.hop(aantalMensen);
+  toonWieIsWie();
+});
+el("startKnop").addEventListener("click", startSpel);
+el("opnieuwKnop").addEventListener("click", naarStart);
+el("stopKnop").addEventListener("click", () => {
+  if (!spel || spel.fase === "klaar" || window.confirm("Stoppen en opnieuw beginnen?")) naarStart();
+});
+el("dobbel").addEventListener("click", () => {
+  maakAudio();
+  if (spel && spel.mens[spel.beurt]) gooi();
+});
+el("geluidKnop").addEventListener("click", () => {
+  geluidAan = !geluidAan;
+  el("geluidKnop").textContent = geluidAan ? "🔊 Geluid" : "🔇 Stil";
+});
+document.addEventListener("keydown", ev => {
+  if (!spel || ev.repeat) return;
+  if ((ev.key === " " || ev.key === "Enter") && !(ev.target.closest && ev.target.closest("button, a"))) {
+    ev.preventDefault();
+    if (spel.fase === "gooi" && spel.mens[spel.beurt]) { maakAudio(); gooi(); }
+  } else if (spel.fase === "kies" && /^[1-4]$/.test(ev.key)) {
+    const z = spel.keuzes[+ev.key - 1];
+    if (z) doeZet(z);
+  }
+});
+toonOgen(6);
+toonWieIsWie();
+</script>
+</body>
+</html>

@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mathis: Ballonnen tegen Apen</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif;
+    background: #12384a; color: #fff;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  #app {
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #hud { display: flex; align-items: center; gap: 6px; padding: 5px 6px; flex-wrap: wrap; justify-content: center; }
+  .stat { background: #0b2633; border-radius: 20px; padding: 5px 10px; font-weight: bold; font-size: 15px; white-space: nowrap; }
+  #hud a, .terug { color: #bfe9ff; font-size: 13px; text-decoration: none; padding: 4px; white-space: nowrap; }
+  button {
+    font: inherit; font-weight: bold; color: #fff; border: 0; border-radius: 12px; cursor: pointer;
+    background: #2f6f8f; padding: 8px 12px; box-shadow: 0 3px 0 rgba(0,0,0,.3); touch-action: manipulation;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+  button:disabled { opacity: .45; cursor: default; }
+  #hud button { padding: 6px 10px; font-size: 15px; }
+  #midden { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #veld { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; }
+  canvas { position: absolute; display: block; touch-action: none; border-radius: 8px; }
+  #melding {
+    position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+    background: rgba(0,0,0,.72); padding: 6px 14px; border-radius: 20px; font-size: 14px;
+    pointer-events: none; opacity: 0; transition: opacity .3s; width: max-content; max-width: 94%; text-align: center;
+  }
+  #zij { display: flex; flex-direction: column; gap: 5px; padding: 5px; height: 150px; flex: none; }
+  #golfKnop { background: #e8731a; font-size: 16px; flex: none; }
+  #winkel, #info { flex: 1; min-height: 0; }
+  #winkel { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; }
+  .koop { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; font-size: 12px; line-height: 1.15; overflow: hidden; }
+  .koop canvas { position: static; width: 34px; height: 44px; flex: none; pointer-events: none; }
+  .koop.gekozen { background: #ffcf33; color: #3a2a00; }
+  .koop.duur { opacity: .5; }
+  #info { display: none; flex-direction: column; gap: 4px; background: #0b2633; border-radius: 12px; padding: 5px 8px; overflow-y: auto; }
+  #infoTekst { font-size: 13px; line-height: 1.25; }
+  #infoKnoppen { display: grid; grid-template-columns: 1.3fr 1fr auto; gap: 5px; margin-top: auto; }
+  #infoKnoppen button { padding: 7px 4px; font-size: 13px; }
+  #upgrade { background: #2e9e4f; }
+  #verkoop { background: #a8503c; }
+
+  @media (orientation: landscape) {
+    #midden { flex-direction: row; }
+    #zij { height: auto; width: 190px; }
+    #winkel { grid-template-columns: 1fr; grid-auto-rows: minmax(0,1fr); }
+    .koop { flex-direction: row; gap: 6px; justify-content: flex-start; padding: 1px 6px; text-align: left; font-size: 13px; }
+    .koop canvas { height: 100%; max-height: 46px; width: auto; aspect-ratio: 34/44; }
+    #infoKnoppen { grid-template-columns: 1fr; }
+  }
+
+  .scherm {
+    position: fixed; inset: 0; background: rgba(8,30,42,.9); display: none;
+    overflow-y: auto; padding: 14px; z-index: 10;
+  }
+  .scherm.aan { display: flex; }
+  .kaart {
+    margin: auto; width: 100%; max-width: 520px; background: #fff8e6; color: #2b2b2b;
+    border-radius: 22px; padding: 18px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  .kaart h1 { font-size: 26px; color: #c2410c; margin-bottom: 8px; }
+  .kaart ul { text-align: left; font-size: 15px; line-height: 1.4; padding-left: 20px; margin: 8px 0; }
+  .kaart p { font-size: 15px; margin: 6px 0; }
+  .keuze { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 6px 0 10px; }
+  .keuze button { background: #cfd8dc; color: #222; }
+  .keuze button.gekozen { background: #2e9e4f; color: #fff; }
+  .groot { background: #e8731a; font-size: 22px; padding: 12px 34px; margin: 6px 4px; }
+  .grijs { background: #607d8b; }
+  .kaart .terug { color: #1565c0; display: inline-block; margin-top: 6px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <a href="../">← Alle spellen</a>
+    <span class="stat">❤️ <span id="levens">20</span></span>
+    <span class="stat">💰 <span id="geld">0</span></span>
+    <span class="stat">🌊 <span id="golf">0/15</span></span>
+    <button id="pauzeKnop" aria-label="Pauze">⏸️</button>
+    <button id="snelKnop" aria-label="Sneller">1×</button>
+    <button id="geluidKnop" aria-label="Geluid">🔊</button>
+    <button id="menuKnop" aria-label="Menu">🏠</button>
+  </div>
+  <div id="midden">
+    <div id="veld">
+      <canvas id="spel"></canvas>
+      <div id="melding"></div>
+    </div>
+    <div id="zij">
+      <button id="golfKnop">▶ Start golf 1</button>
+      <div id="winkel"></div>
+      <div id="info">
+        <div id="infoTekst"></div>
+        <div id="infoKnoppen">
+          <button id="upgrade">Beter maken</button>
+          <button id="verkoop">Verkopen</button>
+          <button id="sluit">✖ Sluit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="scherm aan" id="startScherm">
+  <div class="kaart">
+    <h1>🎈 Ballonnen tegen Apen 🐵</h1>
+    <p>Ondeugende apen rennen naar de bananenschuur. Hou ze tegen met je ballonnen!</p>
+    <ul>
+      <li>Tik onderaan of opzij op een <b>ballon</b> en dan op het gras.</li>
+      <li>Ballonnen schieten zelf <b>zuignappijlen</b>. Genoeg pijlen? Dan gaat de aap naar huis slapen.</li>
+      <li>Voor elke aap krijg je <b>geld</b>. Koop meer ballonnen!</li>
+      <li>Tik op een ballon van jou om hem <b>beter te maken</b>.</li>
+      <li>Overleef <b>15 golven</b> en je wint.</li>
+    </ul>
+    <p><b>Kies een kaart</b></p>
+    <div class="keuze" id="kaartKeuze"></div>
+    <p><b>Hoe moeilijk?</b></p>
+    <div class="keuze" id="niveauKeuze"></div>
+    <button class="groot" id="startKnop">▶ Start</button><br>
+    <a class="terug" href="../">← Alle spellen</a>
+  </div>
+</div>
+
+<div class="scherm" id="eindScherm">
+  <div class="kaart">
+    <h1 id="eindTitel"></h1>
+    <p id="eindTekst"></p>
+    <button class="groot" id="opnieuwKnop">🔁 Opnieuw</button>
+    <button class="groot grijs" id="naarMenuKnop">🗺️ Andere kaart</button><br>
+    <a class="terug" href="../">← Alle spellen</a>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+const CEL = 60, KOL = 16, RIJ = 10, MAX_GOLF = 15;
+
+const KAARTEN = [
+  { naam: "🌴 Jungle", gras: ["#6cbf4b", "#64b544"], pad: "#d9a866", rand: "#a97b42", deco: "bloem",
+    punten: [[-1,2],[3,2],[3,7],[7,7],[7,2],[11,2],[11,7],[15,7]] },
+  { naam: "🏖️ Strand", gras: ["#f3dc95", "#ecd386"], pad: "#c9a06a", rand: "#9a7647", deco: "schelp",
+    punten: [[-1,1],[13,1],[13,4],[2,4],[2,8],[15,8]] },
+  { naam: "❄️ Sneeuw", gras: ["#eef7fc", "#e2f0f8"], pad: "#a9c4d6", rand: "#7897ab", deco: "den",
+    punten: [[-1,5],[2,5],[2,1],[6,1],[6,8],[10,8],[10,3],[15,3]] }
+];
+
+const NIVEAUS = [
+  { naam: "😊 Makkelijk", levens: 30, hp: 0.6,  geld: 320 },
+  { naam: "😎 Gewoon",    levens: 20, hp: 1,    geld: 260 },
+  { naam: "🔥 Moeilijk",  levens: 12, hp: 1.2,  geld: 250 }
+];
+
+// bereik in pixels van de speelwereld, tempo = schoten per seconde
+const BALLONNEN = [
+  { naam: "Rode",   kleur: "#e63946", prijs: 100, bereik: 140, tempo: 1.2, kracht: 2,  doelen: 1, rem: 0,   uitleg: "Gewone ballon. Goed en goedkoop." },
+  { naam: "Snelle", kleur: "#1e88e5", prijs: 180, bereik: 120, tempo: 3.2, kracht: 1.4,  doelen: 1, rem: 0, uitleg: "Schiet heel snel." },
+  { naam: "IJs",    kleur: "#7fdbff", prijs: 160, bereik: 125, tempo: 1.0, kracht: 1,  doelen: 2, rem: 0.45, uitleg: "Maakt apen trager." },
+  { naam: "Drie",   kleur: "#43a047", prijs: 250, bereik: 135, tempo: 1.0, kracht: 2.2,  doelen: 3, rem: 0, uitleg: "Schiet op 3 apen tegelijk." },
+  { naam: "Gouden", kleur: "#f4b400", prijs: 320, bereik: 260, tempo: 0.55, kracht: 14, doelen: 1, rem: 0, uitleg: "Schiet ver en heel hard." }
+];
+
+const APEN = {
+  gewoon:  { hp: 4,   snel: 55,  geld: 8,   straal: 17, vacht: "#8d5524", leven: 1 },
+  snel:    { hp: 3,   snel: 100, geld: 9,   straal: 14, vacht: "#d9822b", leven: 1 },
+  helm:    { hp: 12,  snel: 48,  geld: 14,  straal: 18, vacht: "#6d4c41", leven: 2 },
+  gorilla: { hp: 34,  snel: 34,  geld: 28,  straal: 23, vacht: "#4a4a55", leven: 3 },
+  koning:  { hp: 220, snel: 28,  geld: 150, straal: 29, vacht: "#7a3e9d", leven: 10 }
+};
+
+// per golf: [soort, aantal, tijd ertussen]
+const GOLVEN = [
+  [["gewoon",8,1.2]],
+  [["gewoon",14,0.9]],
+  [["gewoon",8,0.9],["snel",6,0.8]],
+  [["gewoon",10,0.8],["helm",4,1.4]],
+  [["snel",14,0.55],["gorilla",1,1]],
+  [["helm",10,1],["gewoon",12,0.6]],
+  [["gorilla",4,2],["snel",12,0.5]],
+  [["gewoon",24,0.4],["helm",8,0.9]],
+  [["snel",24,0.35],["gorilla",4,1.6]],
+  [["helm",10,0.8],["koning",1,1]],
+  [["gorilla",10,1.3],["snel",16,0.4]],
+  [["helm",24,0.55],["gewoon",20,0.35]],
+  [["snel",34,0.28],["gorilla",10,1.1]],
+  [["gorilla",16,0.9],["helm",20,0.5],["koning",1,2]],
+  [["helm",20,0.45],["gorilla",14,0.8],["koning",3,4]]
+];
+
+const $ = id => document.getElementById(id);
+const canvas = $("spel");
+const ctx = canvas.getContext("2d");
+const achter = document.createElement("canvas");
+
+let kaartNr = 0, niveauNr = 0;
+let S = null;                       // spelstatus
+let route = [], routeLengte = 0, padCellen = new Set();
+let liggend = true, schaal = 1, dpr = 1;
+let muis = null;                    // {c, r} voor de voorvertoning
+let geluidAan = true, audio = null;
+
+/* ---------- pad ---------- */
+function bouwRoute() {
+  const p = KAARTEN[kaartNr].punten.map(([c, r]) => ({ x: c * CEL + CEL / 2, y: r * CEL + CEL / 2 }));
+  route = []; routeLengte = 0; padCellen = new Set();
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i], b = p[i + 1], len = Math.hypot(b.x - a.x, b.y - a.y);
+    route.push({ a, b, len, start: routeLengte });
+    routeLengte += len;
+    for (let d = 0; d <= len; d += CEL) {
+      const x = a.x + (b.x - a.x) * d / len, y = a.y + (b.y - a.y) * d / len;
+      padCellen.add(Math.floor(x / CEL) + "," + Math.floor(y / CEL));
+    }
+  }
+}
+function plekOpRoute(d) {
+  for (const s of route) {
+    if (d <= s.start + s.len) {
+      const t = Math.max(0, d - s.start) / s.len;
+      return { x: s.a.x + (s.b.x - s.a.x) * t, y: s.a.y + (s.b.y - s.a.y) * t };
+    }
+  }
+  return { ...route[route.length - 1].b };
+}
+
+/* ---------- spel ---------- */
+function nieuwSpel() {
+  bouwRoute();
+  const n = NIVEAUS[niveauNr];
+  S = {
+    levens: n.levens, geld: n.geld, golf: 0, bezig: false, wachtrij: [], spawnTijd: 0,
+    apen: [], torens: [], pijlen: [], fx: [], tijd: 0,
+    keuze: null, gekozenToren: null, pauze: false, snel: 1, klaar: false, loopt: true
+  };
+  muis = null;
+  $("startScherm").classList.remove("aan");
+  $("eindScherm").classList.remove("aan");
+  tekenAchtergrond();
+  werkHudBij();
+  meld("Kies een ballon en zet hem naast het pad!", 3500);
+}
+
+function startGolf() {
+  if (!S || !S.loopt || S.bezig || S.golf >= MAX_GOLF) return;
+  S.golf++;
+  S.bezig = true;
+  S.pauze = false;
+  S.wachtrij = [];
+  for (const [soort, aantal, tussen] of GOLVEN[S.golf - 1])
+    for (let i = 0; i < aantal; i++) S.wachtrij.push({ soort, tussen });
+  S.spawnTijd = 0.3;
+  const koning = GOLVEN[S.golf - 1].some(g => g[0] === "koning");
+  meld(koning ? "👑 Pas op: de Apenkoning komt!" : "Golf " + S.golf + ": daar komen de apen!", 2000);
+  toon(330, 0.15); toon(440, 0.2, 0.12);
+  werkHudBij();
+}
+
+function maakAap(soort) {
+  const t = APEN[soort];
+  const hp = t.hp * NIVEAUS[niveauNr].hp * (1 + (S.golf - 1) * 0.12 + (S.golf - 1) ** 2 * 0.012);
+  S.apen.push({ soort, d: 0, hp, max: hp, rem: 0, remTijd: 0, weg: false, x: -CEL, y: 0, raak: 0 });
+  const a = S.apen[S.apen.length - 1];
+  Object.assign(a, plekOpRoute(0));
+}
+
+function stats(t) {
+  const b = BALLONNEN[t.type], n = t.niveau - 1;
+  return {
+    bereik: b.bereik * (1 + 0.13 * n),
+    tempo: b.tempo * (1 + 0.25 * n),
+    kracht: b.kracht * (1 + 0.7 * n),
+    doelen: b.doelen + (b.doelen > 1 ? n : 0),
+    rem: b.rem ? b.rem + 0.08 * n : 0
+  };
+}
+const upgradePrijs = t => Math.round(BALLONNEN[t.type].prijs * (t.niveau === 1 ? 0.8 : 1.3) / 5) * 5;
+const verkoopPrijs = t => Math.round(t.betaald * 0.7);
+
+function torenOp(c, r) { return S.torens.find(t => t.c === c && t.r === r); }
+function magBouwen(c, r) {
+  return c >= 0 && r >= 0 && c < KOL && r < RIJ && !padCellen.has(c + "," + r) && !torenOp(c, r);
+}
+
+function plaats(c, r) {
+  const b = BALLONNEN[S.keuze];
+  if (!magBouwen(c, r)) { meld("Daar kan geen ballon. Kies een leeg stukje gras."); return false; }
+  if (S.geld < b.prijs) { meld("Nog niet genoeg geld voor deze ballon."); return false; }
+  S.geld -= b.prijs;
+  S.torens.push({ type: S.keuze, c, r, x: c * CEL + CEL / 2, y: r * CEL + CEL / 2, niveau: 1, wacht: 0, betaald: b.prijs });
+  toon(520, 0.1); toon(780, 0.12, 0.08);
+  if (S.geld < b.prijs) S.keuze = null;
+  werkHudBij();
+  return true;
+}
+
+function upgrade() {
+  const t = S && S.gekozenToren;
+  if (!t || !S.loopt || t.niveau >= 3) return;
+  const prijs = upgradePrijs(t);
+  if (S.geld < prijs) { meld("Nog niet genoeg geld."); return; }
+  S.geld -= prijs; t.betaald += prijs; t.niveau++;
+  toon(600, 0.1); toon(800, 0.1, 0.08); toon(1000, 0.15, 0.16);
+  werkHudBij();
+}
+function verkoop() {
+  const t = S && S.gekozenToren;
+  if (!t || !S.loopt) return;
+  S.geld += verkoopPrijs(t);
+  S.torens.splice(S.torens.indexOf(t), 1);
+  S.gekozenToren = null;
+  toon(250, 0.15);
+  werkHudBij();
+}
+
+function raakAap(a, pijl) {
+  a.hp -= pijl.kracht;
+  a.raak = 0.12;
+  if (pijl.rem) {
+    const sterkte = a.soort === "koning" ? pijl.rem * 0.4 : pijl.rem;
+    a.rem = a.remTijd > 0 ? Math.max(a.rem, sterkte) : sterkte;
+    a.remTijd = 1.8;
+  }
+  if (a.hp <= 0 && !a.weg) {
+    a.weg = true;
+    const g = APEN[a.soort].geld;
+    S.geld += g;
+    S.fx.push({ x: a.x, y: a.y, t: 0, tekst: "+" + g });
+    toon(880, 0.05, 0, 0.03);
+  }
+}
+
+function stap(dt) {
+  S.tijd += dt;
+
+  if (S.bezig && S.wachtrij.length) {
+    S.spawnTijd -= dt;
+    if (S.spawnTijd <= 0) {
+      const v = S.wachtrij.shift();
+      maakAap(v.soort);
+      S.spawnTijd = v.tussen;
+    }
+  }
+
+  for (const a of S.apen) {
+    if (a.remTijd > 0) a.remTijd -= dt;
+    if (a.raak > 0) a.raak -= dt;
+    const trager = a.remTijd > 0 ? 1 - a.rem : 1;
+    a.d += APEN[a.soort].snel * trager * dt;
+    Object.assign(a, plekOpRoute(a.d));
+    if (a.d >= routeLengte) {
+      a.weg = true;
+      S.levens = Math.max(0, S.levens - APEN[a.soort].leven);
+      S.fx.push({ x: a.x - 20, y: a.y, t: 0, tekst: "🍌 -" + APEN[a.soort].leven });
+      toon(160, 0.25);
+      werkHudBij();
+      if (S.levens <= 0) { einde(false); return; }
+    }
+  }
+  S.apen = S.apen.filter(a => !a.weg);
+
+  for (const t of S.torens) {
+    t.wacht -= dt;
+    if (t.wacht > 0) continue;
+    const s = stats(t);
+    // eerst de apen die het verst zijn
+    const doelen = S.apen
+      .filter(a => a.d > CEL / 2 && Math.hypot(a.x - t.x, a.y - t.y) <= s.bereik)
+      .sort((a, b) => b.d - a.d)
+      .slice(0, s.doelen);
+    if (!doelen.length) continue;
+    for (const a of doelen)
+      S.pijlen.push({ x: t.x, y: t.y - 10, doel: a, kracht: s.kracht, rem: s.rem,
+        hoek: Math.atan2(a.y - t.y, a.x - t.x), type: t.type, weg: false });
+    t.wacht = 1 / s.tempo;
+  }
+
+  for (const p of S.pijlen) {
+    const a = p.doel;
+    if (a.weg) { p.weg = true; continue; }
+    const dx = a.x - p.x, dy = a.y - p.y, afstand = Math.hypot(dx, dy), ver = 560 * dt;
+    p.hoek = Math.atan2(dy, dx);
+    if (afstand <= ver + APEN[a.soort].straal * 0.6) { raakAap(a, p); p.weg = true; }
+    else { p.x += dx / afstand * ver; p.y += dy / afstand * ver; }
+  }
+  S.pijlen = S.pijlen.filter(p => !p.weg);
+  const voor = S.apen.length;
+  S.apen = S.apen.filter(a => !a.weg);
+  if (voor !== S.apen.length) werkHudBij();
+
+  for (const f of S.fx) f.t += dt;
+  S.fx = S.fx.filter(f => f.t < 0.9);
+
+  if (S.bezig && !S.wachtrij.length && !S.apen.length) {
+    S.bezig = false;
+    S.pijlen = [];
+    if (S.golf >= MAX_GOLF) { einde(true); return; }
+    const bonus = 30 + S.golf * 6;
+    S.geld += bonus;
+    meld("Goed zo! Golf " + S.golf + " gestopt. +" + bonus + " 💰", 2500);
+    werkHudBij();
+  }
+}
+
+function einde(gewonnen) {
+  if (!S.loopt) return;
+  S.loopt = false;
+  S.klaar = true;
+  S.keuze = null;
+  S.gekozenToren = null;
+  $("eindTitel").textContent = gewonnen ? "🏆 Gewonnen! 🎉" : "🐵 De apen hebben de bananen!";
+  $("eindTekst").textContent = gewonnen
+    ? "Superknap! Je stopte alle " + MAX_GOLF + " golven en hield " + S.levens + " levens over."
+    : "Je kwam tot golf " + S.golf + ". Tip: zet ballonnen in de bochten en maak ze beter. Probeer nog eens!";
+  $("eindScherm").classList.add("aan");
+  if (gewonnen) [523, 659, 784, 1047].forEach((f, i) => toon(f, 0.2, i * 0.15));
+  else [330, 262, 196].forEach((f, i) => toon(f, 0.25, i * 0.2));
+  werkHudBij();
+}
+
+/* ---------- geluid ---------- */
+function toon(freq, duur, wacht = 0, volume = 0.07) {
+  if (!geluidAan || !audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), nu = audio.currentTime + wacht;
+  o.type = "triangle"; o.frequency.value = freq;
+  g.gain.setValueAtTime(volume, nu);
+  g.gain.exponentialRampToValueAtTime(0.001, nu + duur);
+  o.connect(g); g.connect(audio.destination);
+  o.start(nu); o.stop(nu + duur);
+}
+function wekGeluid() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!audio) audio = new AC();
+  if (audio.state === "suspended") audio.resume();
+}
+
+/* ---------- tekenen ---------- */
+// op een staand scherm wisselen x en y, zodat het veld groot blijft
+const naarScherm = (x, y) => liggend ? [x, y] : [y, x];
+
+function ovaal(g, x, y, rx, ry, kleur) {
+  g.fillStyle = kleur;
+  g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+}
+
+function tekenAchtergrond() {
+  if (!S) return;
+  const k = KAARTEN[kaartNr];
+  achter.width = canvas.width; achter.height = canvas.height;
+  const g = achter.getContext("2d");
+  g.setTransform(schaal * dpr, 0, 0, schaal * dpr, 0, 0);
+  for (let c = 0; c < KOL; c++) for (let r = 0; r < RIJ; r++) {
+    const [x, y] = naarScherm(c * CEL, r * CEL);
+    g.fillStyle = k.gras[(c + r) % 2];
+    g.fillRect(x, y, CEL + 1, CEL + 1);
+  }
+  // versiering
+  for (let c = 0; c < KOL; c++) for (let r = 0; r < RIJ; r++) {
+    if (padCellen.has(c + "," + r) || (c * 7 + r * 13) % 6 !== 0) continue;
+    const [x, y] = naarScherm(c * CEL + 14, r * CEL + 14);
+    if (k.deco === "bloem") {
+      for (let i = 0; i < 5; i++) ovaal(g, x + Math.cos(i * 1.256) * 5, y + Math.sin(i * 1.256) * 5, 4, 4, "#fff");
+      ovaal(g, x, y, 3.5, 3.5, "#ffca28");
+    } else if (k.deco === "schelp") {
+      g.fillStyle = "#f08a72";
+      g.beginPath(); g.moveTo(x, y + 7); g.arc(x, y + 7, 11, Math.PI * 1.15, Math.PI * 1.85); g.fill();
+    } else {
+      g.fillStyle = "#2f7d5b";
+      g.beginPath(); g.moveTo(x, y - 11); g.lineTo(x + 8, y + 7); g.lineTo(x - 8, y + 7); g.fill();
+      g.fillStyle = "#7a5230"; g.fillRect(x - 2, y + 7, 4, 4);
+    }
+  }
+  g.lineCap = "round"; g.lineJoin = "round";
+  for (const [breed, kleur] of [[50, k.rand], [42, k.pad]]) {
+    g.strokeStyle = kleur; g.lineWidth = breed;
+    g.beginPath();
+    KAARTEN[kaartNr].punten.forEach(([c, r], i) => {
+      const [x, y] = naarScherm(c * CEL + CEL / 2, r * CEL + CEL / 2);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.stroke();
+  }
+  // bananenschuur = finish
+  const eind = route[route.length - 1].b;
+  const [x, y] = naarScherm(eind.x, eind.y);
+  g.fillStyle = "#b03a2e"; g.fillRect(x - 24, y - 12, 48, 36);
+  g.fillStyle = "#6e2018";
+  g.beginPath(); g.moveTo(x - 30, y - 10); g.lineTo(x, y - 34); g.lineTo(x + 30, y - 10); g.fill();
+  g.fillStyle = "#3e1a12"; g.fillRect(x - 11, y + 2, 22, 22);
+  g.strokeStyle = "#ffe135"; g.lineWidth = 6;
+  g.beginPath(); g.arc(x, y - 21, 11, 0.25, Math.PI - 0.25); g.stroke();
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) {
+    g.fillStyle = (i + j) % 2 ? "#222" : "#fff";
+    g.fillRect(x - 24 + i * 6, y + 24 + j * 6, 6, 6);
+  }
+}
+
+function tekenBallon(g, x, y, type, niveau, wieg) {
+  const b = BALLONNEN[type];
+  ovaal(g, x, y + 23, 14, 5, "rgba(0,0,0,.2)");
+  const by = y - 8 + wieg;
+  // touwtje en blokje
+  g.strokeStyle = "#555"; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(x, by + 22); g.quadraticCurveTo(x + 6, by + 28, x, y + 22); g.stroke();
+  g.fillStyle = "#8d6e4a"; g.fillRect(x - 6, y + 18, 12, 8);
+  ovaal(g, x, by, 19, 22, b.kleur);
+  g.fillStyle = b.kleur;
+  g.beginPath(); g.moveTo(x, by + 19); g.lineTo(x - 5, by + 26); g.lineTo(x + 5, by + 26); g.fill();
+  ovaal(g, x - 8, by - 10, 4, 7, "rgba(255,255,255,.55)");
+  // gezichtje
+  ovaal(g, x - 6, by - 1, 4, 5, "#fff"); ovaal(g, x + 6, by - 1, 4, 5, "#fff");
+  ovaal(g, x - 6, by, 2, 2.5, "#222"); ovaal(g, x + 6, by, 2, 2.5, "#222");
+  g.strokeStyle = "#222"; g.lineWidth = 2;
+  g.beginPath(); g.arc(x, by + 6, 5, 0.2, Math.PI - 0.2); g.stroke();
+  if (niveau >= 2) {
+    // strikje of kroon laat het niveau zien
+    g.fillStyle = niveau >= 3 ? "#ffd600" : "#fff";
+    g.beginPath();
+    g.moveTo(x - 10, by - 18); g.lineTo(x - 11, by - 30); g.lineTo(x - 5, by - 24); g.lineTo(x, by - 32);
+    g.lineTo(x + 5, by - 24); g.lineTo(x + 11, by - 30); g.lineTo(x + 10, by - 18); g.closePath(); g.fill();
+    g.strokeStyle = "#8a6d00"; g.lineWidth = 1.5; g.stroke();
+  }
+}
+
+function tekenAap(g, a) {
+  const t = APEN[a.soort], r = t.straal;
+  const [x, y0] = naarScherm(a.x, a.y);
+  const y = y0 - Math.abs(Math.sin(a.d / 12)) * 4;
+  ovaal(g, x, y0 + r * 0.95, r * 0.8, r * 0.28, "rgba(0,0,0,.22)");
+  // staart
+  g.strokeStyle = t.vacht; g.lineWidth = r * 0.22; g.lineCap = "round";
+  g.beginPath(); g.moveTo(x - r * 0.5, y + r * 0.5);
+  g.quadraticCurveTo(x - r * 1.5, y + r * 0.7, x - r * 1.25, y - r * 0.3); g.stroke();
+  // oren, hoofd, snoet
+  for (const s of [-1, 1]) {
+    ovaal(g, x + s * r * 0.85, y - r * 0.1, r * 0.38, r * 0.38, t.vacht);
+    ovaal(g, x + s * r * 0.88, y - r * 0.1, r * 0.2, r * 0.2, "#f2c59b");
+  }
+  ovaal(g, x, y, r * 0.88, r * 0.9, t.vacht);
+  ovaal(g, x - r * 0.26, y - r * 0.14, r * 0.3, r * 0.34, "#f2c59b");
+  ovaal(g, x + r * 0.26, y - r * 0.14, r * 0.3, r * 0.34, "#f2c59b");
+  ovaal(g, x, y + r * 0.32, r * 0.6, r * 0.42, "#f2c59b");
+  ovaal(g, x - r * 0.25, y - r * 0.15, r * 0.11, r * 0.14, "#1b1b1b");
+  ovaal(g, x + r * 0.25, y - r * 0.15, r * 0.11, r * 0.14, "#1b1b1b");
+  g.strokeStyle = "#5a2d16"; g.lineWidth = 2;
+  g.beginPath(); g.arc(x, y + r * 0.22, r * 0.28, 0.3, Math.PI - 0.3); g.stroke();
+  if (a.soort === "helm") {
+    g.fillStyle = "#9aa7b0";
+    g.beginPath(); g.arc(x, y - r * 0.35, r * 0.8, Math.PI, Math.PI * 2); g.fill();
+    g.fillRect(x - r * 0.9, y - r * 0.42, r * 1.8, r * 0.18);
+  } else if (a.soort === "gorilla") {
+    g.strokeStyle = "#222"; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x - r * 0.45, y - r * 0.45); g.lineTo(x - r * 0.05, y - r * 0.3);
+    g.moveTo(x + r * 0.45, y - r * 0.45); g.lineTo(x + r * 0.05, y - r * 0.3); g.stroke();
+  } else if (a.soort === "koning") {
+    g.fillStyle = "#ffd600";
+    g.beginPath();
+    g.moveTo(x - r * 0.6, y - r * 0.65); g.lineTo(x - r * 0.65, y - r * 1.35); g.lineTo(x - r * 0.28, y - r);
+    g.lineTo(x, y - r * 1.45); g.lineTo(x + r * 0.28, y - r); g.lineTo(x + r * 0.65, y - r * 1.35);
+    g.lineTo(x + r * 0.6, y - r * 0.65); g.closePath(); g.fill();
+  }
+  if (a.remTijd > 0) ovaal(g, x, y, r * 1.05, r * 1.05, "rgba(130,220,255,.35)");
+  if (a.raak > 0) ovaal(g, x, y, r * 0.9, r * 0.9, "rgba(255,255,255,.35)");
+  if (a.hp < a.max) {
+    g.fillStyle = "#333"; g.fillRect(x - r, y - r - 12, r * 2, 5);
+    g.fillStyle = "#7ee04a"; g.fillRect(x - r, y - r - 12, r * 2 * Math.max(0, a.hp / a.max), 5);
+  }
+}
+
+function tekenPijl(g, p) {
+  const [x, y] = naarScherm(p.x, p.y);
+  const hoek = liggend ? p.hoek : Math.PI / 2 - p.hoek;
+  g.save(); g.translate(x, y); g.rotate(hoek);
+  g.strokeStyle = "#5d3a1a"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(-12, 0); g.lineTo(7, 0); g.stroke();
+  ovaal(g, 9, 0, 4, 6, p.rem ? "#4fc3f7" : "#e53935");
+  g.fillStyle = BALLONNEN[p.type].kleur;
+  g.beginPath(); g.moveTo(-8, 0); g.lineTo(-16, -6); g.lineTo(-13, 0); g.lineTo(-16, 6); g.fill();
+  g.restore();
+}
+
+function tekenBereik(t, bereik, goed) {
+  const [x, y] = naarScherm(t.x, t.y);
+  ctx.fillStyle = goed ? "rgba(255,255,255,.25)" : "rgba(255,40,40,.25)";
+  ctx.strokeStyle = goed ? "#fff" : "#c00";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, bereik, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+
+function teken() {
+  if (!S) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(achter, 0, 0);
+  ctx.setTransform(schaal * dpr, 0, 0, schaal * dpr, 0, 0);
+
+  if (S.gekozenToren) tekenBereik(S.gekozenToren, stats(S.gekozenToren).bereik, true);
+
+  for (const a of [...S.apen].sort((p, q) => naarScherm(p.x, p.y)[1] - naarScherm(q.x, q.y)[1])) tekenAap(ctx, a);
+
+  for (const t of S.torens) {
+    const [x, y] = naarScherm(t.x, t.y);
+    tekenBallon(ctx, x, y, t.type, t.niveau, Math.sin(S.tijd * 3 + t.c + t.r) * 2);
+  }
+  for (const p of S.pijlen) tekenPijl(ctx, p);
+
+  if (S.keuze !== null && muis) {
+    const t = { x: muis.c * CEL + CEL / 2, y: muis.r * CEL + CEL / 2 };
+    const goed = magBouwen(muis.c, muis.r) && S.geld >= BALLONNEN[S.keuze].prijs;
+    tekenBereik(t, BALLONNEN[S.keuze].bereik, goed);
+    const [x, y] = naarScherm(t.x, t.y);
+    ctx.globalAlpha = 0.65;
+    tekenBallon(ctx, x, y, S.keuze, 1, 0);
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.textAlign = "center"; ctx.font = "bold 20px 'Trebuchet MS', sans-serif";
+  for (const f of S.fx) {
+    const [x, y] = naarScherm(f.x, f.y);
+    ctx.globalAlpha = 1 - f.t / 0.9;
+    ctx.lineWidth = 4; ctx.strokeStyle = "#333"; ctx.fillStyle = "#ffe135";
+    ctx.strokeText(f.tekst, x, y - 18 - f.t * 30);
+    ctx.fillText(f.tekst, x, y - 18 - f.t * 30);
+    if (f.tekst[0] === "+") {
+      ctx.fillStyle = "#fff";
+      ctx.fillText("z Z", x + 18, y - f.t * 45 + 8);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  if (S.pauze && S.loopt) {
+    const w = canvas.width / (schaal * dpr), h = canvas.height / (schaal * dpr);
+    ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 54px 'Trebuchet MS', sans-serif";
+    ctx.fillText("⏸ Pauze", w / 2, h / 2);
+  }
+}
+
+/* ---------- schermgrootte ---------- */
+function pasAan() {
+  const veld = $("veld");
+  const bw = veld.clientWidth - 6, bh = veld.clientHeight - 6;
+  if (bw <= 0 || bh <= 0) return;
+  liggend = bw >= bh;
+  const w = (liggend ? KOL : RIJ) * CEL, h = (liggend ? RIJ : KOL) * CEL;
+  schaal = Math.min(bw / w, bh / h);
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.style.width = w * schaal + "px";
+  canvas.style.height = h * schaal + "px";
+  canvas.style.left = (veld.clientWidth - w * schaal) / 2 + "px";
+  canvas.style.top = (veld.clientHeight - h * schaal) / 2 + "px";
+  canvas.width = Math.round(w * schaal * dpr);
+  canvas.height = Math.round(h * schaal * dpr);
+  tekenAchtergrond();
+  teken();
+}
+
+/* ---------- bediening ---------- */
+let meldTimer = 0;
+function meld(tekst, ms = 1800) {
+  const m = $("melding");
+  m.textContent = tekst;
+  m.style.opacity = 1;
+  clearTimeout(meldTimer);
+  meldTimer = setTimeout(() => m.style.opacity = 0, ms);
+}
+
+const winkelKnoppen = [];
+function bouwWinkel() {
+  BALLONNEN.forEach((b, i) => {
+    const knop = document.createElement("button");
+    knop.className = "koop";
+    knop.title = b.uitleg;
+    const plaatje = document.createElement("canvas");
+    plaatje.width = 68; plaatje.height = 88;
+    const g = plaatje.getContext("2d");
+    g.setTransform(1.5, 0, 0, 1.5, 0, 0);
+    tekenBallon(g, 22.7, 30, i, 1, 0);
+    const tekst = document.createElement("span");
+    tekst.innerHTML = b.naam + "<br>💰" + b.prijs;
+    knop.append(plaatje, tekst);
+    knop.onclick = () => kiesBallon(i);
+    $("winkel").append(knop);
+    winkelKnoppen.push(knop);
+  });
+}
+
+function kiesBallon(i) {
+  if (!S || !S.loopt) return;
+  const b = BALLONNEN[i];
+  S.gekozenToren = null;
+  muis = null;
+  if (S.keuze === i) S.keuze = null;
+  else if (S.geld < b.prijs) { S.keuze = null; meld(b.naam + " ballon kost " + b.prijs + ". Vang eerst meer apen!"); }
+  else { S.keuze = i; meld(b.uitleg + " Tik op het gras.", 2500); }
+  werkHudBij();
+}
+
+function werkHudBij() {
+  if (!S) return;
+  $("levens").textContent = S.levens;
+  $("geld").textContent = S.geld;
+  $("golf").textContent = S.golf + "/" + MAX_GOLF;
+  $("pauzeKnop").textContent = S.pauze ? "▶️" : "⏸️";
+  $("snelKnop").textContent = S.snel + "×";
+  const gk = $("golfKnop");
+  gk.disabled = S.bezig || !S.loopt;
+  gk.textContent = S.bezig ? "🐵 Golf " + S.golf + " bezig..." : "▶ Start golf " + Math.min(S.golf + 1, MAX_GOLF);
+  winkelKnoppen.forEach((k, i) => {
+    k.classList.toggle("gekozen", S.keuze === i);
+    k.classList.toggle("duur", S.geld < BALLONNEN[i].prijs);
+  });
+  const t = S.gekozenToren;
+  $("winkel").style.display = t ? "none" : "grid";
+  $("info").style.display = t ? "flex" : "none";
+  if (t) {
+    const b = BALLONNEN[t.type];
+    $("infoTekst").innerHTML = "<b>" + b.naam + " ballon</b> " + "⭐".repeat(t.niveau) + "<br>" + b.uitleg;
+    const up = $("upgrade");
+    if (t.niveau >= 3) { up.textContent = "Helemaal top!"; up.disabled = true; }
+    else { up.textContent = "⬆ Beter 💰" + upgradePrijs(t); up.disabled = S.geld < upgradePrijs(t); }
+    $("verkoop").textContent = "Verkoop +" + verkoopPrijs(t);
+  }
+}
+
+function celVan(e) {
+  const r = canvas.getBoundingClientRect();
+  let x = (e.clientX - r.left) / schaal, y = (e.clientY - r.top) / schaal;
+  if (!liggend) [x, y] = [y, x];
+  return { c: Math.floor(x / CEL), r: Math.floor(y / CEL) };
+}
+
+// muis: klik. Vinger: schuiven toont het bereik, loslaten zet de ballon.
+let ingedrukt = null;
+canvas.addEventListener("pointerdown", e => {
+  if (!S || !S.loopt || !e.isPrimary || e.button > 0) return;
+  e.preventDefault();
+  wekGeluid();
+  ingedrukt = e.pointerId;
+  muis = celVan(e);
+});
+canvas.addEventListener("pointermove", e => {
+  if (!S || !e.isPrimary) return;
+  if (e.pointerType === "mouse" || ingedrukt === e.pointerId) muis = celVan(e);
+});
+canvas.addEventListener("pointerup", e => {
+  if (!S || !S.loopt || ingedrukt !== e.pointerId) return;
+  ingedrukt = null;
+  const { c, r } = celVan(e);
+  const t = torenOp(c, r);
+  if (t) { S.gekozenToren = t; S.keuze = null; }
+  else if (S.keuze !== null) plaats(c, r);
+  else S.gekozenToren = null;
+  if (e.pointerType !== "mouse") muis = null;
+  werkHudBij();
+});
+canvas.addEventListener("pointercancel", () => { ingedrukt = null; muis = null; });
+canvas.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") muis = null; });
+canvas.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  if (S) { S.keuze = null; S.gekozenToren = null; werkHudBij(); }
+});
+
+function wisselPauze() {
+  if (!S || !S.loopt) return;
+  S.pauze = !S.pauze;
+  werkHudBij();
+}
+function toonMenu() {
+  if (S) { S.loopt = false; S.keuze = null; }
+  $("eindScherm").classList.remove("aan");
+  $("startScherm").classList.add("aan");
+}
+
+$("golfKnop").onclick = () => { wekGeluid(); startGolf(); };
+$("pauzeKnop").onclick = wisselPauze;
+$("snelKnop").onclick = () => { if (S) { S.snel = S.snel % 3 + 1; werkHudBij(); } };
+$("geluidKnop").onclick = () => { geluidAan = !geluidAan; $("geluidKnop").textContent = geluidAan ? "🔊" : "🔇"; wekGeluid(); };
+$("menuKnop").onclick = () => {
+  // eerst vragen via een tweede tik, zodat je je spel niet per ongeluk kwijt bent
+  if (menuZeker) { menuZeker = false; toonMenu(); }
+  else {
+    menuZeker = true;
+    meld("Nog eens op 🏠 tikken om te stoppen.", 2500);
+    setTimeout(() => menuZeker = false, 2500);
+  }
+};
+let menuZeker = false;
+$("upgrade").onclick = upgrade;
+$("verkoop").onclick = verkoop;
+$("sluit").onclick = () => { S.gekozenToren = null; werkHudBij(); };
+$("startKnop").onclick = () => { wekGeluid(); nieuwSpel(); pasAan(); };
+$("opnieuwKnop").onclick = () => { nieuwSpel(); pasAan(); };
+$("naarMenuKnop").onclick = toonMenu;
+
+document.addEventListener("keydown", e => {
+  if (!S || !S.loopt || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key >= "1" && e.key <= String(BALLONNEN.length)) kiesBallon(+e.key - 1);
+  else if (e.key === " ") { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); startGolf(); }
+  else if (e.key === "p" || e.key === "P") wisselPauze();
+  else if (e.key === "Escape") { S.keuze = null; S.gekozenToren = null; werkHudBij(); }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && S && S.loopt && S.bezig) { S.pauze = true; werkHudBij(); }
+});
+
+function maakKeuze(id, lijst, zet) {
+  const knoppen = lijst.map((item, i) => {
+    const k = document.createElement("button");
+    k.textContent = item.naam;
+    k.onclick = () => { zet(i); knoppen.forEach((b, j) => b.classList.toggle("gekozen", i === j)); };
+    $(id).append(k);
+    return k;
+  });
+  return knoppen;
+}
+maakKeuze("kaartKeuze", KAARTEN, i => kaartNr = i)[0].click();
+maakKeuze("niveauKeuze", NIVEAUS, i => niveauNr = i)[0].click();   // standaard makkelijk
+bouwWinkel();
+
+/* ---------- lus ---------- */
+let vorige = 0;
+function lus(nu) {
+  const dt = Math.min(0.05, (nu - vorige) / 1000 || 0);
+  vorige = nu;
+  if (S && S.loopt && !S.pauze) for (let i = 0; i < S.snel && S.loopt; i++) stap(dt);
+  teken();
+  requestAnimationFrame(lus);
+}
+
+if (window.ResizeObserver) new ResizeObserver(pasAan).observe($("veld"));
+window.addEventListener("resize", pasAan);
+nieuwSpel();                     // veld al tonen achter het startscherm
+S.loopt = false;
+$("startScherm").classList.add("aan");
+$("melding").style.opacity = 0;
+pasAan();
+requestAnimationFrame(lus);
+</script>
+</body>
+</html>

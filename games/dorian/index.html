@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Duel der Kaarten – spel van Dorian</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#12102a;color:#f4f1ff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+body{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 14px;background:#4b3fb0;color:#fff;font-weight:700}
+button.alt{background:#3a365c}
+button.go{background:#c2571a}
+button:disabled{opacity:.4;cursor:default}
+a.terug{color:#bdb6ff;font-size:13px;text-decoration:none;white-space:nowrap}
+#spel{--cw:min(calc((100vw - 38px)/5), calc((100vh - 190px)/7.1), 108px);--ch:calc(var(--cw)*1.4);
+  display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:720px;margin:0 auto;padding:4px 6px;gap:3px}
+@supports (height:100dvh){#spel{--cw:min(calc((100vw - 38px)/5), calc((100dvh - 190px)/7.1), 108px)}}
+.balk{display:flex;align-items:center;gap:8px;font-size:13px;background:#1f1c40;border-radius:8px;padding:3px 8px;min-height:30px;flex:none}
+.balk .naam{font-weight:700}
+.balk .lp{white-space:nowrap;font-size:18px;font-weight:800;color:#ffd75e;font-variant-numeric:tabular-nums}
+.balk .info{margin-left:auto;opacity:.85;font-size:12px;text-align:right}
+.balk button{padding:3px 9px;font-size:12px}
+.balk.raak{animation:raak .6s}
+@keyframes raak{30%{background:#a02633}}
+.rij{display:flex;justify-content:center;gap:5px;flex:none}
+.vak{width:var(--cw);height:var(--ch);border:1px dashed #4a4580;border-radius:6px;position:relative;flex:none}
+.vak.st{background:#17243a}
+.vak.mon{background:#251c38}
+#midden{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;flex:none;flex-wrap:wrap}
+#midden button{padding:7px 11px;font-size:13px}
+#fase{font-size:12px;text-align:center;min-width:90px;line-height:1.25}
+#melding{font-size:12px;line-height:1.3;text-align:center;min-height:32px;flex:none;color:#d9d4ff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#melding.kies{color:#7dffb0;font-weight:700}
+#hand{display:flex;gap:4px;overflow-x:auto;flex:none;padding:6px 2px 2px;min-height:calc(var(--ch) + 12px);margin-top:auto}
+#hand>.kaart:first-child{margin-left:auto}#hand>.kaart:last-child{margin-right:auto}
+.kaart{width:var(--cw);height:var(--ch);border-radius:6px;border:2px solid #222;background:#c89b52;color:#17120a;display:flex;flex-direction:column;overflow:hidden;position:relative;flex:none;cursor:pointer;container-type:inline-size}
+.kaart.monster.eff{background:#d97f45}
+.kaart.spreuk{background:#3fae93}
+.kaart.val{background:#c0599b}
+.kaart .kn{font-size:10.5cqw;font-weight:800;white-space:nowrap;overflow:hidden;padding:1px 3px;line-height:1.35}
+.kaart .st-r{font-size:9cqw;line-height:1.1;text-align:right;padding:0 3px;white-space:nowrap}
+.kaart svg{display:block;width:92%;margin:0 auto;flex:none;border:1px solid #0006}
+.kaart .cijfers{margin-top:auto;font-size:12cqw;font-weight:800;text-align:center;line-height:1.35;background:#fff8;white-space:nowrap}
+.kaart.rug{background:repeating-linear-gradient(45deg,#5b2d12 0 5px,#7a3f1a 5px 10px);border-color:#c9a25a;align-items:center;justify-content:center}
+.kaart.rug::after{content:"✦";font-size:40cqw;color:#f1cf7f}
+.vak .kaart{position:absolute;left:-1px;top:-1px}
+.vak .kaart.liggend{transform:rotate(-90deg) scale(.71)}
+.vak .waarde{position:absolute;left:50%;bottom:-3px;transform:translateX(-50%);background:#000d;color:#fff;font-size:calc(var(--cw)*.17);font-weight:800;border-radius:4px;padding:0 3px;white-space:nowrap;z-index:3;pointer-events:none}
+.kan{box-shadow:0 0 0 2px #ffd75e}
+.doel{box-shadow:0 0 0 3px #4dff94;animation:puls .8s infinite alternate;z-index:2}
+.gekozen{box-shadow:0 0 0 3px #fff}
+.flits{animation:flits .9s}
+@keyframes puls{to{filter:brightness(1.35)}}
+@keyframes flits{20%,60%{box-shadow:0 0 14px 6px #ff5a4d;filter:brightness(1.6)}}
+.scherm{position:fixed;inset:0;background:#0b0a1cee;display:flex;align-items:center;justify-content:center;padding:14px;z-index:20}
+.scherm[hidden]{display:none}
+#venster{z-index:30}
+.paneel{background:#221f48;border:2px solid #6d62d6;border-radius:16px;padding:18px;max-width:520px;width:100%;max-height:100%;overflow-y:auto;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.paneel h1{font-size:26px;color:#ffd75e}
+.paneel h2{font-size:19px;color:#ffd75e}
+.paneel h3{font-size:15px;color:#9ee7ff;margin-top:8px}
+.paneel .tekst{text-align:left;font-size:14px;line-height:1.45;width:100%}
+.paneel .tekst ul,.paneel .tekst ol{padding-left:20px}
+.knoppen{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.groot{--cw:min(190px,50vw,28vh);--ch:calc(var(--cw)*1.4);width:var(--cw);height:var(--ch)}
+.lijst{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;--cw:78px;--ch:109px}
+.fan{font-size:12px;opacity:.7}
+#logboek{text-align:left;font-size:13px;line-height:1.5;width:100%}
+/* liggende gsm: veld links, knoppen en hand rechts */
+@media (orientation:landscape) and (max-height:560px){
+  #spel{--cw:min(calc((100vh - 24px)/5.7), 9vw);--ch:calc(var(--cw)*1.4);max-width:none;display:grid;column-gap:10px;
+    grid-template-columns:max-content minmax(0,1fr);grid-template-areas:"s1 b1" "m1 md" "m1 mi" "m0 h" "s0 b0";align-content:center}
+  @supports (height:100dvh){#spel{--cw:min(calc((100dvh - 24px)/5.7), 9vw)}}
+  #st1{grid-area:s1}#mon1{grid-area:m1;align-self:center}#mon0{grid-area:m0;align-self:center}#st0{grid-area:s0}
+  #balk1{grid-area:b1;align-self:center}#balk0{grid-area:b0;align-self:center}#melding{grid-area:md}#midden{grid-area:mi}
+  #hand{grid-area:h;margin:0}
+}
+</style>
+</head>
+<body>
+<div id="spel">
+  <div class="balk" id="balk1">
+    <a class="terug" href="../">← Alle spellen</a>
+    <span class="naam">🤖</span><span class="lp" id="lp1"></span>
+    <span class="info" id="info1"></span>
+  </div>
+  <div class="rij" id="st1"></div>
+  <div class="rij" id="mon1"></div>
+  <div id="midden"></div>
+  <div class="rij" id="mon0"></div>
+  <div class="rij" id="st0"></div>
+  <div id="melding" title="Toon het logboek"></div>
+  <div id="hand"></div>
+  <div class="balk" id="balk0">
+    <span class="naam">Jij</span><span class="lp" id="lp0"></span>
+    <span class="info" id="info0"></span>
+    <button class="alt" id="knopGraf">Kerkhof</button>
+    <button class="alt" id="knopUitleg">Uitleg</button>
+    <button class="alt" id="knopMenu">Menu</button>
+  </div>
+</div>
+<div class="scherm" id="start"><div class="paneel">
+  <h1>⚔️ Duel der Kaarten</h1>
+  <p>Een moeilijk kaartduel voor Dorian. Versla de Kaartmeester: breng zijn levenspunten van 8000 naar 0. Hij rekent goed vooruit en heeft een sterk deck!</p>
+  <div class="knoppen">
+    <button class="go" id="startMoeilijk">Start (moeilijk)</button>
+    <button id="startExtra">Start (extra moeilijk)</button>
+  </div>
+  <button class="alt" id="startUitleg">Hoe speel je?</button>
+  <a class="terug" href="../">← Alle spellen</a>
+  <p class="fan">Fanproject, niet officieel. Alle kaarten en tekeningen zijn zelf verzonnen.</p>
+</div></div>
+<div class="scherm" id="venster" hidden><div class="paneel" id="vensterIn"></div></div>
+
+<script>
+/*MOTOR*/
+const KAARTEN = {};
+function M(id,naam,lvl,atk,def,tek,kl,eff){KAARTEN[id]={id,naam,soort:'monster',lvl,atk,def,tek,kl,eff:eff||null}}
+M('mos','Mosgolem',4,800,2000,'golem',110);
+M('vonk','Vonkvos',3,1500,800,'vos',22);
+M('klei','Kleiwachter',3,1000,1700,'golem',30);
+M('wolf','Schemerwolf',4,1700,1000,'vos',250);
+M('ridder','Koperen Ridder',4,1600,1400,'ridder',28);
+M('panter','Nachtpanter',4,1900,1200,'vos',285);
+M('haai','Zandhaai',4,1850,600,'haai',42);
+M('schild','Torenschildpad',4,500,2300,'schildpad',140);
+M('uil','Boekenuil',2,700,900,'uil',35,'trek');
+M('mol','Graafmol',3,900,900,'mol',15,'breek');
+M('kwal','Spiegelkwal',2,400,600,'kwal',310,'draai');
+M('lans','Lansridder',4,1500,1200,'ridder',200,'door');
+M('kikker','Vuurkikker',2,800,500,'kikker',8,'brand5');
+M('grijp','Stormgrijp',5,2300,1600,'vogel',195);
+M('slang','IJzerslang',6,2400,2000,'slang',210,'door');
+M('heks','Maanheks',5,2100,1700,'heks',265,'trek');
+M('stier','Magmastier',6,2500,1200,'stier',5);
+M('draak','Sterrendraak',8,3000,2500,'draak',225);
+M('titaan','Rotstitaan',7,2600,2800,'golem',350,'door');
+M('feniks','Asfeniks',7,2700,1800,'vogel',18,'brand8');
+M('keizer','Nachtkeizer',8,3200,2400,'draak',280,'breek');
+const EFFTEKST={
+  trek:'Als je dit monster gewoon oproept: trek 1 kaart.',
+  breek:'Als je dit monster gewoon oproept: vernietig 1 spreuk- of valkaart van de tegenstander (verdekte eerst).',
+  draai:'Draai-effect: wordt dit verdekte monster omgedraaid, dan vernietigt het het sterkste monster van de tegenstander.',
+  door:'Doorboren: valt dit monster een verdedigend monster aan, dan gaat het verschil boven de VER van de levenspunten af.',
+  brand5:'Als je dit monster gewoon oproept: de tegenstander verliest 500 levenspunten.',
+  brand8:'Als je dit monster gewoon oproept: de tegenstander verliest 800 levenspunten.'};
+function S(id,naam,tek,kl,tekst,extra){KAARTEN[id]=Object.assign({id,naam,soort:'spreuk',tek,kl,tekst},extra)}
+S('bron','Bron van Kennis','boek',190,'Trek 2 kaarten.');
+S('greep','Schaduwgreep','hand',270,'Vernietig 1 zichtbaar monster van de tegenstander.');
+S('donder','Donderslag','bliksem',50,'Vernietig ALLE monsters van de tegenstander.');
+S('maal','Zwarte Maalstroom','werveling',255,'Vernietig ALLE monsters op het veld, ook die van jou.');
+S('wind','Veegwind','wind',165,'Vernietig 1 spreuk- of valkaart van de tegenstander.');
+S('zwaard','Vlammenzwaard','zwaard',12,'Uitrusting: een zichtbaar monster krijgt 700 AAN zolang deze kaart er ligt.',{uitrusting:700});
+S('drank','Krachtdrank','drank',320,'Een zichtbaar monster van jou krijgt tot het einde van deze beurt 1000 AAN.');
+S('kruid','Geneeskruid','blad',125,'Je krijgt 1000 levenspunten erbij.');
+S('vuurbal','Vuurbal','vlam',15,'De tegenstander verliest 700 levenspunten.');
+S('herrijs','Herrijzenis','ster',55,'Haal een monster uit een van beide kerkhoven en zet het in aanvalsstand op jouw veld.');
+function V(id,naam,tek,kl,tekst,wanneer){KAARTEN[id]={id,naam,soort:'val',tek,kl,tekst,wanneer}}
+V('kuil','Valkuil','kuil',30,'Als de tegenstander een zichtbaar monster met 1500 AAN of meer op het veld brengt: vernietig het.','oproep');
+V('spiegel','Spiegelmuur','spiegel',185,'Als de tegenstander aanvalt: vernietig al zijn monsters in aanvalsstand.','aanval');
+V('net','Vangnet','net',90,'Als de tegenstander aanvalt: de aanval stopt en zijn gevechtsfase is voorbij.','aanval');
+V('echo','Echoschelp','schelp',330,'Als de tegenstander aanvalt: de aanval stopt en hij verliest evenveel LP als de AAN van de aanvaller.','aanval');
+KAARTEN.xm={id:'xm',naam:'?',soort:'monster',lvl:4,atk:1100,def:1600,eff:null};
+KAARTEN.x={id:'x',naam:'?',soort:'onbekend'};
+
+function lijst(o){const r=[];for(const k in o)for(let i=0;i<o[k];i++)r.push(k);return r}
+const DECK_SPELER=lijst({mos:2,klei:1,vonk:1,wolf:3,ridder:3,haai:1,uil:2,mol:1,kwal:2,lans:2,grijp:2,slang:1,heks:1,stier:1,draak:1,titaan:1,
+  bron:2,greep:2,wind:1,zwaard:1,drank:1,vuurbal:1,herrijs:1,maal:1,kuil:2,spiegel:1,net:2});
+const DECK_BAAS=lijst({panter:3,wolf:3,haai:2,schild:2,lans:2,kwal:2,uil:2,mol:2,grijp:2,slang:2,stier:1,heks:1,draak:1,titaan:1,
+  bron:2,greep:2,donder:1,wind:1,zwaard:1,herrijs:2,kuil:2,spiegel:1,net:1,echo:1});
+const DECK_EXTRA=lijst({panter:3,haai:2,schild:2,lans:1,kwal:2,uil:2,mol:2,grijp:3,slang:2,stier:1,draak:1,keizer:2,feniks:1,
+  bron:3,greep:2,donder:2,wind:1,herrijs:2,kuil:2,spiegel:2,net:1,echo:1});
+
+let UID=1;
+function kaart(id){return{uid:UID++,id,pos:'atk',open:false,gezet:0,opgeroepen:0,gedraaid:0,aanval:0,boost:0,aan:0}}
+function schud(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function nieuwDuel(niveau,rng){
+  rng=rng||Math.random;
+  const speler=d=>({lp:8000,deck:schud(d.map(kaart),rng),hand:[],mon:[null,null,null,null,null],st:[null,null,null,null,null],graf:[],gewoon:false});
+  const s={p:[speler(DECK_SPELER),speler(niveau===2?DECK_EXTRA:DECK_BAAS)],aan:0,beurt:1,fase:'hoofd1',winnaar:null,wacht:null,log:[],flits:[]};
+  for(let i=0;i<2;i++){
+    // iedereen start met minstens twee kleine monsters, zodat niemand vastzit
+    for(let t=0;t<50;t++){
+      const kl=s.p[i].deck.slice(-5).filter(c=>{const d=KAARTEN[c.id];return d.soort==='monster'&&d.lvl<=4}).length;
+      if(kl>=2)break;schud(s.p[i].deck,rng)}
+    trek(s,i,5);
+  }
+  s.log.push('Het duel begint! Jij mag eerst (in de eerste beurt trek je niet en val je niet aan).');
+  return s;
+}
+function kloon(s){
+  const c=a=>a.map(k=>k&&{uid:k.uid,id:k.id,pos:k.pos,open:k.open,gezet:k.gezet,opgeroepen:k.opgeroepen,gedraaid:k.gedraaid,aanval:k.aanval,boost:k.boost,aan:k.aan});
+  const q=p=>({lp:p.lp,deck:p.deck.slice(),hand:c(p.hand),mon:c(p.mon),st:c(p.st),graf:c(p.graf),gewoon:p.gewoon});
+  return{p:[q(s.p[0]),q(s.p[1])],aan:s.aan,beurt:s.beurt,fase:s.fase,winnaar:s.winnaar,wacht:s.wacht&&Object.assign({},s.wacht),log:null,flits:null};
+}
+function zeg(s,t){if(s.log)s.log.push(t)}
+function flits(s,uid){if(s.flits)s.flits.push(uid)}
+const wie=i=>i===0?'Jij':'De Kaartmeester';
+function trek(s,i,n){const p=s.p[i];for(let k=0;k<n;k++){const c=p.deck.pop();if(!c)return false;p.hand.push(c)}return true}
+function aanW(s,m){let a=KAARTEN[m.id].atk+m.boost;for(const p of s.p)for(const e of p.st)if(e&&e.aan===m.uid)a+=KAARTEN[e.id].uitrusting;return a}
+const verW=m=>KAARTEN[m.id].def;
+function zoek(s,uid){
+  for(let i=0;i<2;i++){const p=s.p[i];
+    for(const z of['mon','st','hand','graf']){const n=p[z].findIndex(c=>c&&c.uid===uid);if(n>=0)return{i,z,n,k:p[z][n]}}}
+  return null;
+}
+function naarGraf(s,i,z,n){
+  const p=s.p[i],c=p[z][n];if(!c)return;
+  if(z==='hand')p.hand.splice(n,1);else p[z][n]=null;
+  const mon=z==='mon';
+  Object.assign(c,{pos:'atk',open:true,gezet:0,opgeroepen:0,gedraaid:0,aanval:0,boost:0,aan:0});
+  p.graf.push(c);
+  if(mon)for(let j=0;j<2;j++)s.p[j].st.forEach((e,m)=>{if(e&&e.aan===c.uid)naarGraf(s,j,'st',m)});
+}
+function vernietig(s,uid){const r=zoek(s,uid);if(r&&(r.z==='mon'||r.z==='st')){zeg(s,KAARTEN[r.k.id].naam+' wordt vernietigd.');naarGraf(s,r.i,r.z,r.n)}}
+function schade(s,i,n){
+  if(n<=0||s.winnaar!==null)return;
+  s.p[i].lp=Math.max(0,s.p[i].lp-n);zeg(s,wie(i)+' verliest '+n+' LP.');flits(s,'lp'+i);
+  if(s.p[i].lp<=0){s.winnaar=1-i;s.wacht=null}
+}
+function sterkste(s,i){let b=null;for(const m of s.p[i].mon)if(m&&(!b||aanW(s,m)>aanW(s,b)))b=m;return b}
+function breekDoel(s,i){const l=s.p[i].st.filter(c=>c);return l.find(c=>!c.open)||l[0]||null}
+function draaiEffect(s,i,m){if(KAARTEN[m.id].eff==='draai'){const d=sterkste(s,1-i);if(d){zeg(s,'Draai-effect van '+KAARTEN[m.id].naam+'!');flits(s,d.uid);vernietig(s,d.uid)}}}
+function oproepEffect(s,i,m){
+  const e=KAARTEN[m.id].eff;
+  if(e==='trek')trek(s,i,1);
+  else if(e==='breek'){const d=breekDoel(s,1-i);if(d)vernietig(s,d.uid)}
+  else if(e==='brand5')schade(s,1-i,500);
+  else if(e==='brand8')schade(s,1-i,800);
+}
+function vallen(s,i,wanneer){return s.p[i].st.filter(c=>c&&!c.open&&c.gezet<s.beurt&&KAARTEN[c.id].wanneer===wanneer).map(c=>c.uid)}
+function oproepVenster(s,i,m){
+  if(s.winnaar!==null||!zoek(s,m.uid)||aanW(s,m)<1500)return;
+  const o=vallen(s,1-i,'oproep');
+  if(o.length)s.wacht={soort:'val',speler:1-i,opties:o,doel:m.uid};
+}
+const nodig=lvl=>lvl>=7?2:lvl>=5?1:0;
+const magVechten=s=>s.beurt>1;
+
+function combis(a,n){if(n===0)return[[]];const r=[];a.forEach((x,i)=>combis(a.slice(i+1),n-1).forEach(c=>r.push([x,...c])));return r}
+/* Alle toegestane zetten voor wie nu aan zet is */
+function zetten(s){
+  if(s.winnaar!==null)return[];
+  if(s.wacht){
+    if(s.wacht.soort==='val')return[...s.wacht.opties.map(u=>({t:'val',u})),{t:'val',u:null}];
+    return s.p[s.wacht.speler].hand.map(c=>({t:'weg',u:c.uid}));
+  }
+  const i=s.aan,p=s.p[i],o=s.p[1-i],r=[];
+  if(s.fase==='gevecht'){
+    for(const m of p.mon)if(m&&m.pos==='atk'&&m.open&&!m.aanval){
+      const d=o.mon.filter(x=>x);
+      if(d.length)d.forEach(x=>r.push({t:'aanval',u:m.uid,d:x.uid}));else r.push({t:'aanval',u:m.uid,d:null});
+    }
+    r.push({t:'hoofd2'},{t:'einde'});
+    return r;
+  }
+  const vrijST=p.st.some(c=>!c);
+  for(const h of p.hand){
+    const k=KAARTEN[h.id];
+    if(k.soort==='monster'){
+      if(p.gewoon)continue;
+      const n=nodig(k.lvl),veld=p.mon.filter(x=>x);
+      if(n===0&&veld.length>=5)continue;
+      for(const t of combis(veld.map(x=>x.uid),n))r.push({t:'roep',u:h.uid,off:t,zet:false},{t:'roep',u:h.uid,off:t,zet:true});
+    }else if(k.soort==='val'){
+      if(vrijST)r.push({t:'leg',u:h.uid});
+    }else if(k.soort==='spreuk'){
+      if(vrijST)r.push({t:'leg',u:h.uid});
+      spreukZetten(s,i,h,r);
+    }
+  }
+  for(const c of p.st)if(c&&!c.open&&KAARTEN[c.id].soort==='spreuk')spreukZetten(s,i,c,r);
+  for(const m of p.mon)if(m&&!m.gedraaid&&m.opgeroepen<s.beurt&&!m.aanval)r.push({t:'stand',u:m.uid});
+  if(s.fase==='hoofd1'&&magVechten(s)&&p.mon.some(m=>m&&m.pos==='atk'&&m.open&&!m.aanval))r.push({t:'gevecht'});
+  r.push({t:'einde'});
+  return r;
+}
+function spreukZetten(s,i,c,r){
+  const p=s.p[i],o=s.p[1-i],k=KAARTEN[c.id],inHand=p.hand.includes(c);
+  if(inHand&&!p.st.some(x=>!x))return;
+  const zet=d=>r.push({t:'spreuk',u:c.uid,d});
+  const om=o.mon.filter(x=>x),em=p.mon.filter(x=>x);
+  switch(k.id){
+    case'bron':if(p.deck.length>=2)zet();break;
+    case'greep':om.filter(m=>m.open).forEach(m=>zet(m.uid));break;
+    case'donder':if(om.length)zet();break;
+    case'maal':if(om.length+em.length)zet();break;
+    case'wind':o.st.filter(x=>x).forEach(x=>zet(x.uid));break;
+    case'zwaard':[...em,...om].filter(m=>m.open).forEach(m=>zet(m.uid));break;
+    case'drank':em.filter(m=>m.open).forEach(m=>zet(m.uid));break;
+    case'kruid':case'vuurbal':zet();break;
+    case'herrijs':if(em.length<5)[...p.graf,...o.graf].filter(x=>KAARTEN[x.id].soort==='monster').forEach(x=>zet(x.uid));break;
+  }
+}
+
+/* Voer een zet uit (de zet moet uit zetten() komen) */
+function doe(s,z){
+  if(s.winnaar!==null)return s;
+  if(z.t==='val'){valAntwoord(s,z.u);return s}
+  if(z.t==='weg'){
+    const r=zoek(s,z.u);zeg(s,wie(r.i)+' legt '+(r.i===0?KAARTEN[r.k.id].naam:'een kaart')+' weg.');
+    naarGraf(s,r.i,'hand',r.n);
+    if(s.p[r.i].hand.length<=6){s.wacht=null;volgendeBeurt(s)}
+    return s;
+  }
+  const i=s.aan,p=s.p[i];
+  switch(z.t){
+    case'roep':{
+      z.off.forEach(u=>{const r=zoek(s,u);zeg(s,KAARTEN[r.k.id].naam+(r.k.open?'':' (verdekt)')+' wordt geofferd.');naarGraf(s,i,'mon',r.n)});
+      const n=p.hand.findIndex(c=>c.uid===z.u),c=p.hand.splice(n,1)[0];
+      const v=[2,1,3,0,4].find(x=>!p.mon[x]);
+      p.mon[v]=c;p.gewoon=true;c.opgeroepen=s.beurt;c.pos=z.zet?'def':'atk';c.open=!z.zet;
+      flits(s,c.uid);
+      if(z.zet)zeg(s,wie(i)+' zet een monster verdekt in verdediging.');
+      else{zeg(s,wie(i)+' roept '+KAARTEN[c.id].naam+' op ('+KAARTEN[c.id].atk+' AAN).');oproepEffect(s,i,c);oproepVenster(s,i,c)}
+      break}
+    case'leg':{
+      const n=p.hand.findIndex(c=>c.uid===z.u),c=p.hand.splice(n,1)[0];
+      p.st[[2,1,3,0,4].find(x=>!p.st[x])]=c;c.gezet=s.beurt;c.open=false;flits(s,c.uid);
+      zeg(s,wie(i)+' legt een kaart verdekt.');break}
+    case'spreuk':spreuk(s,i,z);break;
+    case'stand':{
+      const m=zoek(s,z.u).k;m.gedraaid=1;flits(s,m.uid);
+      if(!m.open){m.open=true;m.pos='atk';zeg(s,wie(i)+' draait '+KAARTEN[m.id].naam+' om naar aanval.');draaiEffect(s,i,m);oproepVenster(s,i,m)}
+      else{m.pos=m.pos==='atk'?'def':'atk';zeg(s,KAARTEN[m.id].naam+' gaat in '+(m.pos==='atk'?'aanvalsstand.':'verdedigingsstand.'))}
+      break}
+    case'gevecht':s.fase='gevecht';zeg(s,'Gevechtsfase.');break;
+    case'hoofd2':s.fase='hoofd2';break;
+    case'aanval':{
+      const a=zoek(s,z.u).k;a.aanval=1;flits(s,a.uid);if(z.d)flits(s,z.d);
+      const d=z.d&&zoek(s,z.d).k;
+      zeg(s,KAARTEN[a.id].naam+' valt '+(d?(d.open?KAARTEN[d.id].naam:'een verdekt monster'):(i===0?'de Kaartmeester':'jou')+' rechtstreeks')+' aan!');
+      const o=vallen(s,1-i,'aanval');
+      if(o.length)s.wacht={soort:'val',speler:1-i,opties:o,doel:z.u,verdediger:z.d};
+      else gevecht(s,z.u,z.d);
+      break}
+    case'einde':{
+      if(p.hand.length>6){s.wacht={soort:'weg',speler:i};break}
+      volgendeBeurt(s);break}
+  }
+  return s;
+}
+function valAntwoord(s,u){
+  const w=s.wacht;s.wacht=null;
+  const aanval='verdediger'in w;
+  if(u!==null){
+    const r=zoek(s,u),k=KAARTEN[r.k.id];r.k.open=true;flits(s,u);
+    zeg(s,'Valkaart: '+k.naam+'!');
+    const a=zoek(s,w.doel);
+    if(k.id==='kuil'){flits(s,w.doel);vernietig(s,w.doel)}
+    else if(k.id==='spiegel'){s.p[s.aan].mon.forEach(m=>{if(m&&m.pos==='atk')vernietig(s,m.uid)})}
+    else if(k.id==='net'){s.fase='hoofd2'}
+    else if(k.id==='echo'){if(a)schade(s,s.aan,aanW(s,a.k))}
+    naarGraf(s,r.i,'st',r.n);
+    if(k.id==='net'||k.id==='echo')return;
+  }
+  if(aanval)gevecht(s,w.doel,w.verdediger);
+}
+function gevecht(s,au,du){
+  const ra=zoek(s,au);if(!ra||ra.z!=='mon'||s.winnaar!==null)return;
+  const i=ra.i,a=ra.k,A=aanW(s,a);
+  if(!du){if(!s.p[1-i].mon.some(m=>m))schade(s,1-i,A);return}
+  const rd=zoek(s,du);if(!rd||rd.z!=='mon')return;
+  const d=rd.k,gedraaid=!d.open;d.open=true;
+  if(gedraaid)zeg(s,'Het was '+KAARTEN[d.id].naam+'.');
+  if(d.pos==='atk'){
+    const D=aanW(s,d);
+    if(A>D){vernietig(s,du);schade(s,1-i,A-D)}
+    else if(A<D){vernietig(s,au);schade(s,i,D-A)}
+    else{vernietig(s,au);vernietig(s,du)}
+  }else{
+    const D=verW(d);
+    if(A>D){vernietig(s,du);if(KAARTEN[a.id].eff==='door')schade(s,1-i,A-D)}
+    else if(A<D)schade(s,i,D-A);
+    else zeg(s,'De verdediging houdt stand.');
+  }
+  if(gedraaid)draaiEffect(s,1-i,d);
+}
+function spreuk(s,i,z){
+  const p=s.p[i],r=zoek(s,z.u),c=r.k,k=KAARTEN[c.id];
+  if(r.z==='hand'){p.hand.splice(r.n,1);p.st[[2,1,3,0,4].find(x=>!p.st[x])]=c}
+  c.open=true;flits(s,c.uid);
+  const d=z.d&&zoek(s,z.d);
+  zeg(s,wie(i)+' gebruikt '+k.naam+(d&&(d.k.open)?' op '+KAARTEN[d.k.id].naam:'')+'.');
+  if(d)flits(s,z.d);
+  const weg=()=>{const n=p.st.indexOf(c);if(n>=0)naarGraf(s,i,'st',n)};
+  if(k.uitrusting){c.aan=z.d;return}
+  weg();
+  switch(k.id){
+    case'bron':trek(s,i,2);break;
+    case'greep':case'wind':vernietig(s,z.d);break;
+    case'donder':s.p[1-i].mon.forEach(m=>{if(m)vernietig(s,m.uid)});break;
+    case'maal':s.p.forEach(q=>q.mon.forEach(m=>{if(m)vernietig(s,m.uid)}));break;
+    case'drank':d.k.boost+=1000;break;
+    case'kruid':p.lp+=1000;break;
+    case'vuurbal':schade(s,1-i,700);break;
+    case'herrijs':{
+      const g=zoek(s,z.d),m=s.p[g.i].graf.splice(g.n,1)[0];
+      p.mon[[2,1,3,0,4].find(x=>!p.mon[x])]=m;m.open=true;m.pos='atk';m.opgeroepen=s.beurt;
+      oproepVenster(s,i,m);break}
+  }
+}
+function volgendeBeurt(s){
+  for(const q of s.p){q.gewoon=false;for(const m of q.mon)if(m){m.boost=0;m.aanval=0;m.gedraaid=0}}
+  s.aan=1-s.aan;s.beurt++;s.fase='hoofd1';
+  zeg(s,'— Beurt '+s.beurt+': '+(s.aan===0?'jij':'de Kaartmeester')+' —');
+  if(!trek(s,s.aan,1)){s.winnaar=1-s.aan;zeg(s,(s.aan===0?'Jij hebt':'De Kaartmeester heeft')+' geen kaarten meer om te trekken.')}
+}
+
+/* ---------- Computertegenstander ---------- */
+/* Wat de computer niet mag weten, maakt hij onbekend: hij speelt eerlijk. */
+function blind(s,ik){
+  const c=kloon(s),o=c.p[1-ik];
+  c.p[0].deck=c.p[0].deck.map(k=>({uid:k.uid,id:'x',pos:'atk',open:false,gezet:0,opgeroepen:0,gedraaid:0,aanval:0,boost:0,aan:0}));
+  c.p[1].deck=c.p[1].deck.map(k=>({uid:k.uid,id:'x',pos:'atk',open:false,gezet:0,opgeroepen:0,gedraaid:0,aanval:0,boost:0,aan:0}));
+  o.hand.forEach(k=>k.id='x');
+  o.mon.forEach(k=>{if(k&&!k.open)k.id='xm'});
+  o.st.forEach(k=>{if(k&&!k.open)k.id='x'});
+  return c;
+}
+function monWaarde(s,m){const k=KAARTEN[m.id];return 500+(aanW(s,m)-m.boost)*.45+k.def*.15+(k.eff==='door'?150:0)+(k.eff==='draai'&&!m.open?800:0)}
+function handWaarde(id){
+  const k=KAARTEN[id];
+  if(k.soort==='monster')return 300+nodig(k.lvl)*-20+k.atk*.12;
+  if(k.soort==='onbekend')return 550;
+  return{donder:1500,maal:900,greep:900,herrijs:800,bron:850,kuil:600,spiegel:900,net:500,echo:900,wind:450,zwaard:450,drank:350,kruid:150,vuurbal:250}[id]||400;
+}
+/* Wat kan de tegenstander volgende beurt aanrichten? */
+function dreiging(s,ik){
+  const o=s.p[1-ik],p=s.p[ik];
+  const aanv=o.mon.filter(m=>m).map(m=>m.id==='xm'?1400:aanW(s,m)-m.boost);
+  if(o.hand.length)aanv.push(1750);
+  aanv.sort((a,b)=>b-a);
+  const mijn=p.mon.filter(m=>m).map(m=>({atk:m.pos==='atk',w:m.pos==='atk'?aanW(s,m)-m.boost:verW(m),v:monWaarde(s,m)}));
+  let schadeSom=0,verlies=0;
+  for(const A of aanv){
+    if(!mijn.length){schadeSom+=A;continue}
+    let b=-1,bw=0;
+    mijn.forEach((m,n)=>{if(A>m.w){const w=m.v+(m.atk?A-m.w:0);if(w>bw){bw=w;b=n}}});
+    if(b>=0){const m=mijn[b];verlies+=m.v;if(m.atk)schadeSom+=A-m.w;mijn.splice(b,1)}
+  }
+  return{schade:schadeSom,verlies};
+}
+function waardeer(s,ik){
+  if(s.winnaar!==null)return s.winnaar===ik?1e7+s.p[ik].lp:-1e7;
+  const p=s.p[ik],o=s.p[1-ik];
+  let v=p.lp*.55-o.lp*.75;
+  if(o.lp<3000)v-=(o.lp)*.4;
+  for(const m of p.mon)if(m)v+=monWaarde(s,m);
+  for(const m of o.mon)if(m)v-=(m.id==='xm'?1300:monWaarde(s,m)*1.1);
+  for(const c of p.hand)v+=handWaarde(c.id);
+  v-=o.hand.length*450;
+  let vallenN=0,zware=0;
+  for(const c of p.st)if(c){const k=KAARTEN[c.id];
+    if(k.soort==='val'){v+=handWaarde(c.id)+(vallenN<2?250:0);vallenN++;if(k.wanneer==='aanval')zware++}
+    else if(!c.open)v+=handWaarde(c.id)-60;
+    else v+=100}
+  for(const c of o.st)if(c)v-=c.open?150:600;
+  if(s.p[ik].deck.length<4)v-=(4-p.deck.length)*500;
+  // dreiging van de tegenstander in zijn volgende beurt
+  const d=dreiging(s,ik),f=zware?.45:1;
+  v-=(d.schade*.45+d.verlies*.55)*f;
+  if(d.schade>=p.lp)v-=zware?4000:20000;
+  // pas op voor verdekte kaarten: niet alles tegelijk op het veld zetten
+  if(o.st.some(c=>c&&!c.open)){const n=p.mon.filter(m=>m&&m.pos==='atk').length;if(n>2)v-=(n-2)*250}
+  return v;
+}
+function sleutel(s){
+  let r=s.fase+s.p[0].lp+'/'+s.p[1].lp+(s.p[s.aan].gewoon?'g':'');
+  for(const p of s.p){
+    for(const z of[p.mon,p.st])for(const c of z)r+=c?c.id+c.pos[0]+(c.open?1:0)+c.aanval+c.gedraaid+(c.boost||'')+(c.aan?'e'+c.aan:'')+',':'-';
+    r+='|'+p.hand.map(c=>c.id).sort().join()+'|';
+  }
+  return r;
+}
+/* Zetten om te bekijken; faseovergangen worden aan de zet erna geplakt */
+function kandidaten(s){
+  let r=[];
+  const basis=zetten(s).filter(z=>!['einde','gevecht','hoofd2'].includes(z.t)).map(z=>[z]);
+  r=basis;
+  if(s.fase==='hoofd1'&&magVechten(s)){
+    const c=kloon(s);c.fase='gevecht';
+    zetten(c).filter(z=>z.t==='aanval').forEach(z=>r.push([{t:'gevecht'},z]));
+  }else if(s.fase==='gevecht'){
+    const c=kloon(s);c.fase='hoofd2';
+    zetten(c).filter(z=>z.t!=='einde').forEach(z=>r.push([{t:'hoofd2'},z]));
+  }
+  // beperk de offerkeuzes: probeer alleen de drie goedkoopste combinaties
+  const per={};
+  return r.filter(reeks=>{
+    const z=reeks[reeks.length-1];
+    if(z.t!=='roep'||!z.off.length)return true;
+    const w=z.off.reduce((a,u)=>a+monWaarde(s,zoek(s,u).k),0);
+    (per[z.u+':'+z.zet]=per[z.u+':'+z.zet]||[]).push({w,reeks});return false;
+  }).concat(...Object.values(per).map(l=>l.sort((a,b)=>a.w-b.w).slice(0,3).map(x=>x.reeks)));
+}
+/* Beam search over de hele beurt: welke reeks zetten levert het meest op? */
+function denk(s,breed,diep){
+  const ik=s.wacht?s.wacht.speler:s.aan;
+  if(s.wacht){
+    let best=null,bw=-Infinity;
+    for(const z of zetten(s)){
+      const c=blind(s,ik);doe(c,z);
+      let w=waardeer(c,ik);
+      if(z.t==='val'&&z.u!==null)w-=120; // niet verspillen aan kleinigheden
+      if(w>bw){bw=w;best=z}
+    }
+    return best;
+  }
+  const wortel=blind(s,ik);
+  let beste={w:waardeer(wortel,ik),eerste:{t:'einde'}};
+  let straal=[{s:wortel,eerste:null}];
+  const gezien=new Set([sleutel(wortel)]);
+  const t0=Date.now();
+  for(let d=0;d<diep&&straal.length&&Date.now()-t0<900;d++){
+    const nieuw=[];
+    for(const knoop of straal){
+      for(const reeks of kandidaten(knoop.s)){
+        const c=kloon(knoop.s);
+        for(const z of reeks){doe(c,z);if(c.winnaar!==null||c.wacht)break}
+        if(c.wacht)continue;
+        const k=sleutel(c);if(gezien.has(k))continue;gezien.add(k);
+        const w=waardeer(c,ik)-d*2,eerste=knoop.eerste||reeks[0];
+        if(w>beste.w+1)beste={w,eerste};
+        if(c.winnaar===null)nieuw.push({s:c,eerste,w});
+      }
+    }
+    if(beste.w>=1e7-100)break;
+    nieuw.sort((a,b)=>b.w-a.w);straal=nieuw.slice(0,breed);
+  }
+  let z=beste.eerste;
+  if(z.t==='einde'&&s.p[ik].st.some(c=>!c)){
+    // niets beters te doen: leg nog een val klaar
+    const v=s.p[ik].hand.find(c=>KAARTEN[c.id].soort==='val');
+    if(v&&s.fase!=='gevecht')return{t:'leg',u:v.uid};
+    if(v&&s.fase==='gevecht')return{t:'hoofd2'};
+  }
+  return z;
+}
+function computerZet(s,niveau){
+  if(s.wacht&&s.wacht.soort==='weg'){
+    const h=s.p[s.wacht.speler].hand.slice().sort((a,b)=>handWaarde(a.id)-handWaarde(b.id));
+    return{t:'weg',u:h[0].uid};
+  }
+  const z=denk(s,niveau===2?28:14,14);
+  const geldig=zetten(s),j=JSON.stringify(z);
+  return geldig.find(g=>JSON.stringify(g)===j)||geldig[geldig.length-1];
+}
+/*EINDE-MOTOR*/
+
+/* ---------- Tekeningen ---------- */
+function oog(x,y,r){return`<circle cx="${x}" cy="${y}" r="${r||4}" fill="#fff"/><circle cx="${x}" cy="${y+.5}" r="${(r||4)/2}" fill="#111"/>`}
+function tekening(k){
+  const h=k.kl,a=`hsl(${h},65%,52%)`,b=`hsl(${h},60%,32%)`,c=`hsl(${(h+50)%360},85%,68%)`;
+  const T={
+  golem:`<rect x="28" y="34" width="44" height="42" rx="8" fill="${a}"/><rect x="36" y="14" width="28" height="24" rx="6" fill="${b}"/><rect x="8" y="38" width="18" height="38" rx="8" fill="${b}"/><rect x="74" y="38" width="18" height="38" rx="8" fill="${b}"/><rect x="31" y="76" width="14" height="16" fill="${b}"/><rect x="55" y="76" width="14" height="16" fill="${b}"/><path d="M42 24h6M52 24h6" stroke="${c}" stroke-width="4"/><path d="M40 48l10 8-6 8 10 8" stroke="${c}" stroke-width="3" fill="none"/>`,
+  vos:`<path d="M62 70q34 6 28-30q-6 20-30 14z" fill="${b}"/><ellipse cx="50" cy="70" rx="24" ry="18" fill="${a}"/><path d="M22 14L36 30H58L72 14 70 42 47 66 24 42z" fill="${a}"/><path d="M28 22l8 10h-8zM66 22l-8 10h8z" fill="${c}"/><path d="M36 52l11 14 11-14q-11-8-22 0z" fill="#fff"/><circle cx="47" cy="63" r="3.5" fill="#111"/>${oog(37,42)}${oog(57,42)}<path d="M36 82v12M62 82v12" stroke="${b}" stroke-width="7"/>`,
+  ridder:`<path d="M50 8q20 0 20 24v10H30V32q0-24 20-24z" fill="${a}"/><path d="M36 28h28v8H36z" fill="#111"/><path d="M40 32h6M54 32h6" stroke="${c}" stroke-width="3"/><path d="M50 8q16-10 26 4q-14-2-20 6z" fill="${c}"/><path d="M32 44h36l6 34H26z" fill="${b}"/><path d="M12 46h24v18q-2 14-12 20q-10-6-12-20z" fill="${a}" stroke="${c}" stroke-width="3"/><path d="M80 10l5 8v46h-10V18z" fill="#dde"/><path d="M70 64h20M80 64v14" stroke="${c}" stroke-width="5"/><path d="M36 78v16M62 78v16" stroke="${b}" stroke-width="9"/>`,
+  haai:`<path d="M4 54q30-34 70-12l22-18-8 30 8 26-24-16q-32 24-68-10z" fill="${a}"/><path d="M42 36L56 10l8 30z" fill="${b}"/><path d="M8 58q22 16 44 4l-6-6-6 8-6-8-6 7-6-8-7 5z" fill="#fff"/>${oog(28,44,5)}<path d="M0 86q12-10 25 0t25 0t25 0t25 0v14H0z" fill="${c}"/>`,
+  schildpad:`<path d="M14 66q4-40 36-40t36 40z" fill="${a}"/><path d="M34 32v-18h8v6h6v-6h8v6h6v-6h4v18" fill="${b}"/><path d="M30 40l10 12-8 14M70 40l-10 12 8 14M40 52h20" stroke="${b}" stroke-width="3" fill="none"/><rect x="10" y="64" width="80" height="10" rx="5" fill="${c}"/><circle cx="88" cy="62" r="11" fill="${b}"/>${oog(91,59,3)}<path d="M24 74v14M70 74v14" stroke="${b}" stroke-width="12"/>`,
+  uil:`<path d="M24 20l14 10h24l14-10v46q0 24-26 24T24 66z" fill="${a}"/><circle cx="39" cy="42" r="13" fill="${c}"/><circle cx="61" cy="42" r="13" fill="${c}"/>${oog(39,42,8)}${oog(61,42,8)}<path d="M45 52h10l-5 10z" fill="#e80"/><path d="M24 48q-14 20 8 30zM76 48q14 20-8 30z" fill="${b}"/><path d="M32 90h36v6H32z" fill="${b}"/>`,
+  mol:`<ellipse cx="50" cy="56" rx="30" ry="32" fill="${a}"/><ellipse cx="50" cy="60" rx="12" ry="9" fill="#fab"/>${oog(40,42,3.5)}${oog(60,42,3.5)}<path d="M46 70v8h4v-8M52 70v8h4v-8" fill="#fff"/><path d="M18 64l-12 14 8-2-2 10 8-8 4 8 2-16zM82 64l12 14-8-2 2 10-8-8-4 8-2-16z" fill="#fbd"/><path d="M4 94q46-24 92 0z" fill="${b}"/>`,
+  kwal:`<path d="M20 50q0-36 30-36t30 36q-8 8-15 0q-8 8-15 0q-7 8-15 0q-7 8-15 0z" fill="${a}"/><path d="M28 56q-10 14 0 22t-2 16M43 58q8 14-1 22t4 15M58 58q-8 14 1 22t-4 15M72 56q10 14 0 22t2 16" stroke="${c}" stroke-width="4" fill="none"/>${oog(40,36,5)}${oog(60,36,5)}<path d="M30 28q6-9 16-10" stroke="#fff" stroke-width="3" fill="none"/>`,
+  kikker:`<ellipse cx="50" cy="66" rx="32" ry="24" fill="${a}"/><circle cx="32" cy="40" r="14" fill="${a}"/><circle cx="68" cy="40" r="14" fill="${a}"/>${oog(32,40,8)}${oog(68,40,8)}<path d="M32 68q18 14 36 0" stroke="${b}" stroke-width="4" fill="none"/><path d="M22 80l-12 14h20zM78 80l12 14H70z" fill="${b}"/><path d="M50 8q12 14 2 26q-14-2-10-14q4 6 7 4q-6-8 1-16z" fill="${c}"/>`,
+  vogel:`<path d="M50 40Q28 8 2 18q12 6 10 14q-8 0-8 8q10 0 14 8q-8 4-4 10q18 4 36-4zM50 40q22-32 48-22q-12 6-10 14q8 0 8 8q-10 0-14 8q8 4 4 10q-18 4-36-4z" fill="${a}"/><path d="M50 26q14 12 8 38l8 28-16-14-16 14 8-28q-6-26 8-38z" fill="${b}"/><circle cx="50" cy="28" r="11" fill="${b}"/>${oog(46,26,3)}${oog(55,26,3)}<path d="M46 32h9l-4 10z" fill="#fc3"/><path d="M44 18l6-12 6 12z" fill="${c}"/>`,
+  slang:`<path d="M20 90q-18-18 14-24t30-4q18-8-6-16T40 24" stroke="${a}" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M20 90q30 10 60-2" stroke="${a}" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M26 16q20-14 34 4l-8 18q-16 6-28-6z" fill="${b}"/>${oog(36,18)}${oog(50,19)}<path d="M26 32l-14 8m8-5l-4 11" stroke="#f45" stroke-width="3"/><path d="M52 8l12-6-2 14z" fill="${c}"/>`,
+  heks:`<path d="M72 6a18 18 0 1 0 22 26a15 15 0 0 1-22-26z" fill="#fe9"/><path d="M50 4L66 34H34z" fill="${b}"/><ellipse cx="50" cy="35" rx="28" ry="6" fill="${b}"/><circle cx="50" cy="48" r="13" fill="#e9c4a0"/>${oog(45,47,3)}${oog(55,47,3)}<path d="M36 44q-10 22-2 28q2-16 8-18zM64 44q10 22 2 28q-2-16-8-18z" fill="${c}"/><path d="M40 60h20l18 36H22z" fill="${a}"/><path d="M18 46v48" stroke="#963" stroke-width="5"/><circle cx="18" cy="42" r="8" fill="${c}"/>`,
+  stier:`<path d="M30 34Q4 34 8 6q6 18 28 16zM70 34q26 0 22-28q-6 18-28 16z" fill="#eec"/><path d="M26 28q24-14 48 0l-6 40q-18 20-36 0z" fill="${a}"/><ellipse cx="50" cy="72" rx="21" ry="16" fill="${b}"/><circle cx="42" cy="70" r="4" fill="#111"/><circle cx="58" cy="70" r="4" fill="#111"/><path d="M33 40l13 7M67 40l-13 7" stroke="#111" stroke-width="4"/>${oog(40,49)}${oog(60,49)}<path d="M44 84a6 8 0 0 0 12 0" stroke="#fc3" stroke-width="3" fill="none"/>`,
+  draak:`<path d="M44 52L2 14l6 28-6 4 12 8-4 8 36 4zM56 52l42-38-6 28 6 4-12 8 4 8-36 4z" fill="${b}"/><path d="M36 96q-6-34 14-46q20 12 14 46z" fill="${a}"/><path d="M32 22L24 4l18 12h16L76 4l-8 18 4 18-22 24-22-24z" fill="${a}"/><path d="M36 30l10 6-10 2zM64 30l-10 6 10 2z" fill="#ff5"/><path d="M42 50l4 8 4-6 4 6 4-8" fill="#fff"/><path d="M50 66v24M44 72h12M45 80h10" stroke="${c}" stroke-width="3"/>`,
+  boek:`<path d="M10 28q22-10 40 4q18-14 40-4v52q-22-8-40 4q-18-12-40-4z" fill="#fff" stroke="${b}" stroke-width="4"/><path d="M50 32v52M18 42l24 4M18 54l24 4M58 46l24-4M58 58l24-4" stroke="${b}" stroke-width="3"/><path d="M50 4l4 10 10 3-10 4-4 10-4-10-10-4 10-3z" fill="${c}"/>`,
+  hand:`<path d="M30 96q-14-30-10-46l10 14V20q10-6 12 4v24-34q10-8 12 2v32-28q10-7 12 3v32q4-22 14-18q-4 24-12 60z" fill="#2a1840" stroke="${c}" stroke-width="3"/>`,
+  bliksem:`<path d="M58 4L22 56h22L34 96l44-58H54L74 4z" fill="#fe4" stroke="#fff" stroke-width="3"/>`,
+  werveling:`<path d="M50 52q6-8 10 2t-12 14t-20-16t18-28t34 18t-14 40t-48-12" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="50" cy="52" r="6" fill="#000"/>`,
+  wind:`<path d="M8 32h52q18-2 12-16t-16-2M8 52h70q20 2 14 18t-18 4M8 72h38q14 2 10 14t-14 4" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/>`,
+  zwaard:`<path d="M80 6L40 54l8 8L90 18l2-14z" fill="#eef"/><path d="M30 46l26 26M42 60L18 86" stroke="#c93" stroke-width="9" stroke-linecap="round"/><path d="M62 78q20-10 12-34q16 8 14 26t-26 8z" fill="#f83"/>`,
+  drank:`<path d="M40 8h20v22q22 12 22 36q-4 26-32 28q-28-2-32-28q0-24 22-36z" fill="#fff6" stroke="#fff" stroke-width="4"/><path d="M22 62h56q0 28-28 30q-28-2-28-30z" fill="${a}"/><circle cx="42" cy="72" r="5" fill="${c}"/><circle cx="60" cy="80" r="3" fill="${c}"/><rect x="38" y="4" width="24" height="9" fill="#963"/>`,
+  blad:`<path d="M20 80Q10 20 86 12Q90 80 20 80z" fill="#6d4" stroke="#fff" stroke-width="3"/><path d="M10 92L70 30M36 64l-4-20M50 50l20 2" stroke="#260" stroke-width="4"/>`,
+  vlam:`<path d="M52 4q34 30 30 58q-4 32-32 32T18 64q0-18 14-30q0 16 10 18q-6-26 10-48z" fill="#f62"/><path d="M52 48q18 18 14 32q-4 12-16 12t-16-12q0-12 10-20q0 10 6 10q-4-10 2-22z" fill="#fe5"/>`,
+  ster:`<path d="M50 4l12 32 34 2-26 22 9 34-29-19-29 19 9-34L4 38l34-2z" fill="#fd5" stroke="#fff" stroke-width="3"/>`,
+  kuil:`<ellipse cx="50" cy="66" rx="42" ry="24" fill="#111"/><ellipse cx="50" cy="66" rx="42" ry="24" fill="none" stroke="#c93" stroke-width="5"/><path d="M30 72l6-18 6 18M46 78l6-22 6 22M62 72l6-18 6 18" fill="#dde"/><path d="M50 4v30M36 20l14 16 14-16" stroke="#fff" stroke-width="7" fill="none"/>`,
+  spiegel:`<path d="M22 12h56v76H22z" fill="#cff" stroke="${b}" stroke-width="7"/><path d="M32 40l26-22M34 62l38-32M52 76l18-16" stroke="#fff" stroke-width="6"/><path d="M4 50h20m-8-8l8 8-8 8" stroke="#fd5" stroke-width="6" fill="none"/>`,
+  net:`<path d="M10 14L90 86M10 50l40 36M50 14l40 36M90 14L10 86M90 50L50 86M50 14L10 50M10 14h80v72H10z" stroke="#fff" stroke-width="4" fill="none"/>`,
+  schelp:`<path d="M50 90L10 44q4-34 40-36q36 2 40 36z" fill="#fdc" stroke="#fff" stroke-width="3"/><path d="M50 88L22 30M50 88L36 14M50 88V10M50 88l14-74M50 88l28-58" stroke="${b}" stroke-width="3"/>`};
+  return`<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="hsl(${(h+185)%360},45%,${k.soort==='monster'?24:30}%)"/><circle cx="50" cy="48" r="40" fill="hsl(${(h+185)%360},55%,40%)"/>${T[k.tek]}</svg>`;
+}
+const ART={};for(const id in KAARTEN)if(KAARTEN[id].tek)ART[id]=tekening(KAARTEN[id]);
+
+/* ---------- Scherm en bediening ---------- */
+const $=id=>document.getElementById(id);
+let S0=null,niveau=1,keuze=null,duelNr=0,bezig=false,laatsteFlits=new Set();
+
+function kaartEl(c,opt){
+  opt=opt||{};
+  const d=document.createElement('div'),k=KAARTEN[c.id];
+  if(opt.rug){d.className='kaart rug';return d}
+  d.className='kaart '+k.soort+(k.eff?' eff':'');
+  const sterren=k.soort==='monster'?'★'+k.lvl:(k.soort==='spreuk'?'SPREUK':'VAL');
+  const onder=k.soort==='monster'?(opt.s?aanW(opt.s,c):k.atk)+'/'+k.def:'&nbsp;';
+  d.innerHTML=`<div class="kn">${k.naam}</div><div class="st-r">${sterren}</div>${ART[c.id]}<div class="cijfers">${onder}</div>`;
+  return d;
+}
+function knop(tekst,fn,kl){const b=document.createElement('button');b.textContent=tekst;if(kl)b.className=kl;b.onclick=fn;return b}
+function venster(...inhoud){
+  const p=$('vensterIn');p.innerHTML='';
+  for(const x of inhoud){
+    if(!x)continue;
+    if(typeof x==='string'){const t=document.createElement('div');t.innerHTML=x;t.style.width='100%';p.appendChild(t)}else p.appendChild(x);
+  }
+  $('venster').hidden=false;p.scrollTop=0;
+}
+function dicht(){$('venster').hidden=true}
+function rij(...k){const d=document.createElement('div');d.className='knoppen';k.filter(x=>x).forEach(x=>d.appendChild(x));return d}
+const mijnBeurt=()=>S0&&!bezig&&S0.winnaar===null&&S0.aan===0&&!S0.wacht;
+
+function teken(){
+  const s=S0;if(!s)return;
+  for(let i=0;i<2;i++){
+    $('lp'+i).textContent=s.p[i].lp+' LP';
+    $('info'+i).textContent='Hand '+s.p[i].hand.length+' · Deck '+s.p[i].deck.length+(i===1?' · Kerkhof '+s.p[i].graf.length:'');
+    for(const z of['mon','st']){
+      const el=$(z+i);el.innerHTML='';
+      for(let n=0;n<5;n++){
+        const v=document.createElement('div');v.className='vak '+z;
+        const volg=i===1?4-n:n,c=s.p[i][z][volg];
+        if(c){
+          const rug=i===1&&!c.open;
+          const ke=kaartEl(c,{rug:rug||(i===0&&!c.open&&z==='mon'&&false),s});
+          if(i===0&&!c.open)ke.style.filter='brightness(.55)';
+          if(z==='mon'&&c.pos==='def')ke.classList.add('liggend');
+          markeer(ke,c);
+          ke.onclick=()=>tik(c.uid);
+          v.appendChild(ke);
+          if(z==='mon'&&!rug){
+            const w=document.createElement('div');w.className='waarde';
+            w.textContent=c.pos==='def'?'VER '+verW(c):'AAN '+aanW(s,c);
+            v.appendChild(w);
+          }
+        }
+        el.appendChild(v);
+      }
+    }
+  }
+  const hand=$('hand'),links=hand.scrollLeft;hand.innerHTML='';
+  const kan=new Set(mijnBeurt()?zetten(s).filter(z=>z.u).map(z=>z.u):[]);
+  for(const c of s.p[0].hand){
+    const ke=kaartEl(c);
+    if(kan.has(c.uid)&&!keuze)ke.classList.add('kan');
+    markeer(ke,c);ke.onclick=()=>tik(c.uid);hand.appendChild(ke);
+  }
+  hand.scrollLeft=links;
+  const m=$('midden');m.innerHTML='';
+  const f=document.createElement('div');f.id='fase';
+  const namen={hoofd1:'Hoofdfase 1',gevecht:'⚔️ Gevechtsfase',hoofd2:'Hoofdfase 2'};
+  f.innerHTML=`<b>Beurt ${s.beurt}: ${s.aan===0?'jij':'Kaartmeester'}</b><br>${namen[s.fase]}`;
+  if(keuze){
+    m.appendChild(f);
+    if(keuze.direct)m.appendChild(knop('Val rechtstreeks aan',keuze.direct,'go'));
+    m.appendChild(knop('Annuleer',()=>{keuze=null;teken()},'alt'));
+  }else{
+    const z=mijnBeurt()?zetten(s):[];
+    const b1=knop('⚔️ Vechten',()=>speler({t:'gevecht'}),'go');b1.disabled=!z.some(x=>x.t==='gevecht');
+    if(s.fase==='gevecht'){b1.textContent='Hoofdfase 2';b1.className='';b1.disabled=!z.length;b1.onclick=()=>speler({t:'hoofd2'})}
+    const b2=knop('Einde beurt',()=>speler({t:'einde'}));b2.disabled=!z.length;
+    m.append(b1,f,b2);
+  }
+  const md=$('melding');
+  md.className=keuze?'kies':'';
+  md.textContent=keuze?keuze.vraag:(s.log.slice(-2).join(' '));
+  for(let i=0;i<2;i++){const b=$('balk'+i);b.classList.remove('raak');if(laatsteFlits.has('lp'+i)){void b.offsetWidth;b.classList.add('raak')}}
+  laatsteFlits=new Set();
+}
+function markeer(el,c){
+  if(laatsteFlits.has(c.uid))el.classList.add('flits');
+  if(keuze){
+    if(keuze.doelen.has(c.uid))el.classList.add('doel');
+    if(keuze.gekozen&&keuze.gekozen.includes(c.uid))el.classList.add('gekozen');
+    if(keuze.bron===c.uid)el.classList.add('gekozen');
+  }
+}
+function kaartTekst(c){
+  const k=KAARTEN[c.id];
+  if(k.soort==='monster'){
+    const n=nodig(k.lvl);
+    return`<h2>${k.naam}</h2><p>★ ${k.lvl} · AAN ${aanW(S0,c)} · VER ${k.def}</p><p style="font-size:14px">${n?'Je moet '+n+' monster'+(n>1?'s':'')+' offeren. ':'Geen offer nodig. '}${k.eff?EFFTEKST[k.eff]:''}</p>`;
+  }
+  return`<h2>${k.naam}</h2><p style="font-size:14px"><b>${k.soort==='spreuk'?'Spreukkaart':'Valkaart'}</b><br>${k.tekst}</p>`;
+}
+function tik(uid){
+  const s=S0,r=zoek(s,uid);if(!r)return;
+  if(keuze){
+    if(keuze.doelen.has(uid))keuze.kies(uid);
+    return;
+  }
+  if(r.i===1&&!r.k.open){venster('<h2>Verdekte kaart</h2><p>Je weet niet wat dit is. Pas op!</p>',rij(knop('Sluiten',dicht,'alt')));return}
+  const knoppen=[];
+  if(mijnBeurt()&&r.i===0){
+    const z=zetten(s.fase==='gevecht'?Object.assign(kloon(s),{fase:'hoofd2'}):s).filter(x=>x.u===uid);
+    const k=KAARTEN[r.k.id];
+    if(r.z==='hand'&&k.soort==='monster'){
+      for(const zet of[false,true]){
+        const l=z.filter(x=>x.t==='roep'&&x.zet===zet);
+        if(l.length)knoppen.push(knop(zet?'Zet verdekt (verdediging)':'Roep op (aanval)',()=>{dicht();kiesOffers(uid,zet,nodig(k.lvl))},zet?'':'go'));
+      }
+    }
+    const sp=z.filter(x=>x.t==='spreuk');
+    if(sp.length)knoppen.push(knop('Gebruik nu',()=>{dicht();
+      if(!sp[0].d)return speler(sp[0]);
+      if(k.id==='herrijs')return kiesUitGraf(sp);
+      keuze={bron:uid,vraag:'Kies een doel (groen).',doelen:new Set(sp.map(x=>x.d)),kies:d=>speler(sp.find(x=>x.d===d))};teken();
+    },'go'));
+    if(z.some(x=>x.t==='leg'))knoppen.push(knop('Leg verdekt',()=>{dicht();speler({t:'leg',u:uid})}));
+    if(z.some(x=>x.t==='stand'))knoppen.push(knop(!r.k.open?'Draai om (aanval)':r.k.pos==='atk'?'Naar verdediging':'Naar aanval',()=>{dicht();speler({t:'stand',u:uid})}));
+    const aanvallen=zetten(Object.assign(kloon(s),{fase:s.fase==='hoofd1'&&magVechten(s)?'gevecht':s.fase})).filter(x=>x.t==='aanval'&&x.u===uid);
+    if(aanvallen.length){
+      const start=()=>{
+        dicht();
+        keuze={bron:uid,vraag:aanvallen[0].d?'Kies welk monster je aanvalt (groen).':'Zijn veld is leeg: val rechtstreeks aan!',
+          doelen:new Set(aanvallen.filter(x=>x.d).map(x=>x.d)),kies:d=>speler({t:'aanval',u:uid,d})};
+        if(!aanvallen[0].d)keuze.direct=()=>speler({t:'aanval',u:uid,d:null});
+        teken();
+      };
+      if(s.fase==='gevecht')return start();
+      knoppen.push(knop('⚔️ Aanvallen',start,'go'));
+    }
+  }
+  const stopt=mijnBeurt()&&s.fase==='gevecht'&&r.i===0&&r.z!=='graf'&&knoppen.length?'<p style="font-size:13px">Doe je hier iets anders dan aanvallen, dan stopt je gevechtsfase.</p>':'';
+  const groot=kaartEl(r.k,{s});groot.classList.add('groot');
+  knoppen.push(knop('Sluiten',dicht,'alt'));
+  venster(groot,kaartTekst(r.k),stopt,rij(...knoppen));
+}
+function kiesOffers(uid,zet,n){
+  if(!n)return speler({t:'roep',u:uid,off:[],zet});
+  const gekozen=[];
+  keuze={bron:uid,gekozen,vraag:'Kies '+n+' van je monsters om te offeren (groen).',
+    doelen:new Set(S0.p[0].mon.filter(x=>x).map(x=>x.uid)),
+    kies:u=>{
+      const i=gekozen.indexOf(u);if(i>=0)gekozen.splice(i,1);else gekozen.push(u);
+      if(gekozen.length===n){
+        const z=zetten(S0).find(x=>x.t==='roep'&&x.u===uid&&x.zet===zet&&x.off.every(o=>gekozen.includes(o)));
+        speler(z);
+      }else{keuze.vraag='Nog '+(n-gekozen.length)+' monster kiezen.';teken()}
+    }};
+  teken();
+}
+function kiesUitGraf(zettenLijst){
+  const l=document.createElement('div');l.className='lijst';
+  for(const z of zettenLijst){const r=zoek(S0,z.d),e=kaartEl(r.k);e.onclick=()=>{dicht();speler(z)};l.appendChild(e)}
+  venster('<h2>Welk monster haal je terug?</h2>',l,rij(knop('Annuleer',dicht,'alt')));
+}
+
+function voerUit(z){
+  S0.flits=[];doe(S0,z);laatsteFlits=new Set(S0.flits);
+}
+function speler(z){
+  if(!z||bezig||!S0||S0.winnaar!==null)return;
+  keuze=null;dicht();
+  if(z.t==='aanval'&&S0.fase==='hoofd1')voerUit({t:'gevecht'});
+  else if(S0.fase==='gevecht'&&['roep','leg','spreuk','stand'].includes(z.t))voerUit({t:'hoofd2'});
+  voerUit(z);teken();verder();
+}
+const pauze=ms=>new Promise(r=>setTimeout(r,ms));
+async function wachtOpVenster(nr){while(!$('venster').hidden&&nr===duelNr)await pauze(200)}
+/* Laat de computer spelen zolang hij aan zet is, en vraag de speler om reactie */
+async function verder(){
+  const nr=duelNr;
+  if(bezig)return;
+  bezig=true;
+  let stappen=0;
+  while(nr===duelNr&&S0.winnaar===null){
+    const w=S0.wacht,aanZet=w?w.speler:S0.aan;
+    if(aanZet===0){
+      if(w&&w.soort==='val'){bezig=false;teken();vraagVal();return}
+      bezig=false;teken();
+      if(w&&w.soort==='weg')vraagWeg();
+      return;
+    }
+    teken();
+    await pauze(stappen++?850:600);
+    await wachtOpVenster(nr);
+    if(nr!==duelNr)return;
+    voerUit(computerZet(S0,niveau));
+    teken();
+  }
+  if(nr!==duelNr)return;
+  bezig=false;teken();
+  if(S0.winnaar!==null){await pauze(1100);if(nr===duelNr)eindScherm()}
+}
+function vraagVal(){
+  const w=S0.wacht,a=zoek(S0,w.doel),aanval='verdediger'in w;
+  const reden=aanval?`${KAARTEN[a.k.id].naam} (AAN ${aanW(S0,a.k)}) valt aan!`:`De Kaartmeester brengt ${KAARTEN[a.k.id].naam} (AAN ${aanW(S0,a.k)}) op het veld!`;
+  const k=w.opties.map(u=>{const c=zoek(S0,u).k;return knop('Gebruik '+KAARTEN[c.id].naam,()=>speler({t:'val',u}),'go')});
+  const uitleg=w.opties.map(u=>{const x=KAARTEN[zoek(S0,u).k.id];return`<p style="font-size:14px"><b>${x.naam}:</b> ${x.tekst}</p>`}).join('');
+  venster('<h2>Valkaart?</h2>',`<p>${reden}</p>`,uitleg,rij(...k,knop('Niet gebruiken',()=>speler({t:'val',u:null}),'alt')));
+}
+function vraagWeg(){
+  const l=document.createElement('div');l.className='lijst';
+  for(const c of S0.p[0].hand){const e=kaartEl(c);e.onclick=()=>speler({t:'weg',u:c.uid});l.appendChild(e)}
+  venster('<h2>Te veel kaarten</h2><p>Je mag maar 6 kaarten houden. Tik op een kaart om weg te leggen.</p>',l);
+}
+function eindScherm(){
+  const win=S0.winnaar===0;
+  venster(`<h1>${win?'🏆 Gewonnen!':'💫 Verloren'}</h1>`,
+    `<p>${win?'Knap gedaan! Je hebt de Kaartmeester verslagen.':'De Kaartmeester was deze keer sterker. Probeer het nog eens, je kan het!'}</p>`,
+    `<p>Jij: ${S0.p[0].lp} LP · Kaartmeester: ${S0.p[1].lp} LP · ${S0.beurt} beurten</p>`,
+    rij(knop('Opnieuw',()=>begin(niveau),'go'),knop('Menu',menu,'alt')),
+    '<a class="terug" href="../">← Alle spellen</a>');
+}
+function uitleg(){
+  venster(`<h2>Hoe speel je?</h2><div class="tekst">
+<h3>Doel</h3><p>Jullie beginnen elk met 8000 levenspunten (LP). Wie op 0 komt, verliest. Wie een kaart moet trekken maar geen deck meer heeft, verliest ook.</p>
+<h3>Je beurt</h3><ol><li><b>Trekken</b>: je krijgt vanzelf 1 kaart.</li><li><b>Hoofdfase 1</b>: monsters oproepen, spreuken gebruiken, kaarten verdekt leggen.</li><li><b>Gevechtsfase</b>: aanvallen.</li><li><b>Hoofdfase 2</b>: nog dingen klaarzetten.</li><li><b>Einde beurt</b>. Je houdt hoogstens 6 kaarten.</li></ol><p>Wie begint, trekt niet en valt niet aan in de eerste beurt.</p>
+<h3>Monsters</h3><ul><li><b>AAN</b> = aanval, <b>VER</b> = verdediging, ★ = niveau.</li><li>Je mag <b>1 monster per beurt</b> oproepen of verdekt zetten.</li><li>★1–4: gewoon. ★5–6: offer 1 van je monsters. ★7–8: offer 2 monsters.</li><li>Per monster mag je 1 keer per beurt de stand wisselen (niet in de beurt dat het komt).</li><li>Elk monster in aanvalsstand valt hoogstens 1 keer per beurt aan.</li></ul>
+<h3>Vechten</h3><ul><li><b>Tegen een monster in aanval</b>: de hoogste AAN wint. De verliezer is vernietigd en zijn eigenaar verliest het verschil aan LP. Gelijk: beide vernietigd.</li><li><b>Tegen een monster in verdediging</b>: is je AAN hoger dan zijn VER, dan is het vernietigd (geen LP-schade). Is zijn VER hoger, dan verlies <i>jij</i> het verschil.</li><li>Geen monsters bij de tegenstander? Dan val je rechtstreeks zijn LP aan.</li></ul>
+<h3>Spreuk- en valkaarten</h3><ul><li><b>Spreuk</b> (groen): gebruik je in je eigen hoofdfase.</li><li><b>Val</b> (roze): leg ze eerst verdekt. Vanaf de beurt van de tegenstander kun je ze gebruiken als hij aanvalt of een monster oproept. Het spel vraagt het je dan.</li></ul>
+<h3>Bediening</h3><p>Tik of klik op een kaart om ze te bekijken en te kiezen wat je doet. Gele randen: die kaart kun je nu gebruiken. Groene randen: kies een doel. Tik op de tekst boven je hand voor het logboek.</p>
+<h3>Tips tegen de Kaartmeester</h3><ul><li>Zet een zwak monster verdekt in plaats van in aanval.</li><li>Leg valkaarten klaar voor je beurt eindigt.</li><li>Bewaar vernietig-kaarten voor zijn sterkste monsters.</li></ul></div>`,
+    rij(knop('Begrepen!',()=>{dicht();if(S0&&S0.wacht&&S0.wacht.speler===0&&!bezig)verder()},'go')));
+}
+function terugNaarVraag(){dicht();if(S0&&!bezig&&S0.wacht&&S0.wacht.speler===0)verder()}
+function logboek(){
+  if(!S0)return;
+  venster('<h2>Logboek</h2>',`<div id="logboek">${S0.log.slice(-60).reverse().join('<br>')}</div>`,rij(knop('Sluiten',terugNaarVraag,'alt')));
+}
+function graf(){
+  if(!S0)return;
+  const maak=i=>{const l=document.createElement('div');l.className='lijst';S0.p[i].graf.forEach(c=>{const e=kaartEl(c);e.onclick=()=>venster(`<div>${kaartTekst(c)}</div>`,rij(knop('Terug',graf,'alt')));l.appendChild(e)});if(!S0.p[i].graf.length)l.textContent='Nog leeg.';return l};
+  venster('<h2>Jouw kerkhof</h2>',maak(0),'<h2>Kerkhof Kaartmeester</h2>',maak(1),rij(knop('Sluiten',terugNaarVraag,'alt')));
+}
+function begin(n){
+  niveau=n;duelNr++;bezig=false;keuze=null;laatsteFlits=new Set();
+  S0=nieuwDuel(n);dicht();$('start').hidden=true;teken();
+}
+function menu(){duelNr++;bezig=false;keuze=null;dicht();$('start').hidden=false}
+$('startMoeilijk').onclick=()=>begin(1);
+$('startExtra').onclick=()=>begin(2);
+$('startUitleg').onclick=uitleg;
+$('knopUitleg').onclick=uitleg;
+$('knopMenu').onclick=()=>venster('<h2>Stoppen met dit duel?</h2>',rij(knop('Naar het menu',menu,'go'),knop('Verder spelen',terugNaarVraag,'alt')));
+$('knopGraf').onclick=graf;
+$('melding').onclick=logboek;
+</script>
+</body>
+</html>
